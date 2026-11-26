@@ -1,39 +1,41 @@
 /* MSFS ATC app window (redesign 2026-11-18): a flight-strip console. The window reads like the other end of the
    radio: a controller's ruled flight strip across the top, the radio stack on the left with your frequency as the
    largest thing on screen, and the transcript written as a script, without bubbles or boxes.
-   One signal colour: amber means "your turn" (the next frequency, the call that is due, transmitting, the edge of
-   the active strip). Red is only for warnings (stop, go around). Everything else is graphite and three inks; there is
-   no bold, hierarchy comes from size and brightness.
-   Fonts: B612 and B612 Mono, designed by Airbus and Intactile for cockpit displays, SIL Open Font License 1.1
-   (fonts/OFL.txt), bundled so the app works offline. Mono for everything you read out or dial.
+   Colours (2026-11-26, the glass cockpit at night): slate with a little blue and one signal colour, the FMS magenta
+   of the active leg on a navigation display: magenta means "your turn" (the next frequency, the call that is due,
+   transmitting, the edge of the active strip). Orange is only for warnings (stop, go around). Everything else is
+   slate and three inks; hierarchy comes from size and brightness, weights 400 and 500 only.
+   Fonts: Atkinson Hyperlegible Next and Mono (Braille Institute, made for legibility at a glance), SIL Open Font
+   License 1.1 (fonts/OFL-AtkinsonHyperlegible*.txt), bundled so the app works offline. Mono for everything you
+   read out or dial.
    Spacing on a 4px grid, one easing curve, colour transitions only, no gradients or glows, after unslop by Damir
    Sokolovsky (@heydamir), https://github.com/heydamir/unslop, CC BY 4.0. */
 
-@font-face { font-family: "B612"; src: url("fonts/B612-Regular.ttf") format("truetype"); font-weight: 400; }
-@font-face { font-family: "B612 Mono"; src: url("fonts/B612Mono-Regular.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext.ttf") format("truetype"); font-weight: 200 800; }
+@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("fonts/AtkinsonHyperlegibleMono.ttf") format("truetype"); font-weight: 200 800; }
 
 :root {
   color-scheme: dark;
-  /* surfaces, darkest to lightest */
-  --well: #0a0c0e;        /* inputs, the map */
-  --console: #0c0e10;     /* the radio stack: the hardware */
-  --board: #121518;       /* the working area */
-  --strip: #181b1f;       /* the flight strip, the say bar, the briefing */
-  --line: rgba(232, 235, 238, 0.08);         /* rules between rows */
-  --line-strong: rgba(232, 235, 238, 0.14);  /* rules between areas, control borders */
+  /* surfaces, darkest to lightest: slate with a little blue, the glass cockpit at night */
+  --well: #0b0e12;        /* inputs, the map */
+  --console: #0e1116;     /* the radio stack: the hardware */
+  --board: #12161c;       /* the working area */
+  --strip: #191e25;       /* the flight strip, the say bar, the briefing */
+  --line: rgba(226, 232, 240, 0.08);         /* rules between rows */
+  --line-strong: rgba(226, 232, 240, 0.14);  /* rules between areas, control borders */
   /* three inks */
-  --ink: #e8eaec;         /* ATC, values */
-  --ink-2: #a8afb6;       /* your own lines, station names */
-  --ink-3: #808891;       /* labels, meta, others on the frequency (4.5:1 on every surface) */
+  --ink: #e6eaef;         /* ATC, values */
+  --ink-2: #a6b0bc;       /* your own lines, station names */
+  --ink-3: #86919f;       /* labels, meta, others on the frequency (4.5:1 on every surface) */
   /* the two signals */
-  --amber: #e6b450;       /* your turn */
-  --amber-bg: #2a2416;
-  --amber-hover: #352d1b;
-  --red: #e5675c;         /* warnings only */
-  --red-bg: #2b1614;
+  --fms: #e070d8;         /* FMS magenta, the active leg on the ND: your turn */
+  --fms-bg: #271f2f;
+  --fms-hover: #312438;
+  --warn: #f0a04b;        /* warnings only */
+  --warn-bg: #2a2219;
 
-  --font: "B612", "Segoe UI", sans-serif;
-  --mono: "B612 Mono", "Cascadia Mono", Consolas, monospace;
+  --font: "Atkinson Hyperlegible Next", "Segoe UI", sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", "Cascadia Mono", Consolas, monospace;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --radius: 6px;          /* controls only; strips and rows are square */
   --stack-w: 232px;
@@ -71,7 +73,7 @@ h2 { font-size: 13px; line-height: 20px; color: var(--ink-2); }
 }
 .cell > :last-child { overflow: hidden; text-overflow: ellipsis; }
 .cell.lead { flex: none; width: var(--stack-w); border-right-color: var(--line-strong); }
-.running .cell.lead { box-shadow: inset 3px 0 var(--amber); }  /* the active strip */
+.running .cell.lead { box-shadow: inset 3px 0 var(--fms); }  /* the active strip */
 .callsign { font-size: 18px; line-height: 24px; color: var(--ink); }
 .strip-flight:not([hidden]) { display: contents; }
 .strip-end { margin-left: auto; display: flex; align-items: center; gap: 16px; padding-right: 16px; white-space: nowrap; }
@@ -79,8 +81,8 @@ h2 { font-size: 13px; line-height: 20px; color: var(--ink-2); }
 .link, .ptt { display: flex; align-items: center; gap: 8px; color: var(--ink-3); font-size: 12px; }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); flex: none; }
 .link.ok .dot { background: var(--ink-2); }
-.link.down { color: var(--red); }
-.link.down .dot { background: var(--red); }
+.link.down { color: var(--warn); }
+.link.down .dot { background: var(--warn); }
 .utc { color: var(--ink-2); font-size: 13px; }
 
 /* The radio stack: active, next, the field's frequencies, the views at its foot */
@@ -91,8 +93,8 @@ h2 { font-size: 13px; line-height: 20px; color: var(--ink-2); }
 .com { padding: 16px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid var(--line); }
 .com-freq { font-size: 28px; line-height: 36px; color: var(--ink); }
 .com-station { color: var(--ink-2); font-size: 13px; min-height: 20px; overflow-wrap: anywhere; }
-.com.next { box-shadow: inset 3px 0 var(--amber); }
-.com.next .key, .com.next .com-freq { color: var(--amber); }
+.com.next { box-shadow: inset 3px 0 var(--fms); }
+.com.next .key, .com.next .com-freq { color: var(--fms); }
 .com.next .com-freq { font-size: 20px; line-height: 28px; }
 
 .field-freqs { padding: 16px 0 12px; display: flex; flex-direction: column; }
@@ -154,7 +156,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 
 .banner {
   flex: none; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 12px 16px 0; padding: 10px 16px;
-  background: var(--red-bg); box-shadow: inset 3px 0 var(--red); color: var(--red);
+  background: var(--warn-bg); box-shadow: inset 3px 0 var(--warn); color: var(--warn);
 }
 .banner-title { font-size: 12px; }
 .banner-text { font-family: var(--mono); }
@@ -179,24 +181,24 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 .log .meta.ok::before { content: "✓"; color: var(--ink-2); }
 .log li.chatter .msg, .log li.cabin .msg { color: var(--ink-3); font-size: 14px; }
 .log li.chatter .ls, .log li.cabin .ls { color: var(--ink-3); }
-.log li.missed_call { position: relative; padding-left: 16px; box-shadow: inset 3px 0 var(--amber); }
-.log li.missed_call .ls, .log li.missed_call .msg { color: var(--amber); }
-.log li.warn { position: relative; padding-left: 16px; box-shadow: inset 3px 0 var(--red); }
-.log li.warn .ls, .log li.warn .msg, .log li.warn .lf { color: var(--red); }
+.log li.missed_call { position: relative; padding-left: 16px; box-shadow: inset 3px 0 var(--fms); }
+.log li.missed_call .ls, .log li.missed_call .msg { color: var(--fms); }
+.log li.warn { position: relative; padding-left: 16px; box-shadow: inset 3px 0 var(--warn); }
+.log li.warn .ls, .log li.warn .msg, .log li.warn .lf { color: var(--warn); }
 .log li.note { margin-top: 6px; font-size: 12px; line-height: 18px; color: var(--ink-3); }
 .log li.note.readback { color: var(--ink-2); }
 
 /* The call that is due: the one bright line, right above where you speak */
 .next-call {
   flex: none; display: flex; align-items: center; gap: 16px; margin: 0; padding: 10px 16px 10px 29px; width: 100%;
-  background: var(--amber-bg); border: 0; border-top: 1px solid var(--line); box-shadow: inset 3px 0 var(--amber);
+  background: var(--fms-bg); border: 0; border-top: 1px solid var(--line); box-shadow: inset 3px 0 var(--fms);
   border-radius: 0; text-align: left; color: var(--ink);
 }
-.next-call:hover { background: var(--amber-hover); }
+.next-call:hover { background: var(--fms-hover); }
 .next-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.next-call .key { color: var(--amber); }
+.next-call .key { color: var(--fms); }
 .next-text { font: 400 15px/22px var(--mono); overflow-wrap: anywhere; }
-.use { flex: none; color: var(--amber); font-size: 12px; }
+.use { flex: none; color: var(--fms); font-size: 12px; }
 
 .calls { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 16px; border-top: 1px solid var(--line); }
 .calls-gap { flex: 1; }
@@ -220,15 +222,15 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
   --chart-paved: #d4d6d8; --chart-paved-edge: #8f9499; --chart-apron: #e6e7e8;
   --chart-runway: #16181a; --chart-runway-mark: #fbfbf9;
   --chart-tower: #1d4f91; --chart-field: #8b5a2b; --chart-zone: #1d4f91; --chart-sector: #8f9499;
-  --chart-you: #b8770a;
+  --chart-you: #a8329e;
   --chart-water: #e4edf4; --chart-border: #b4bac0; --chart-traffic: #2f64a8;
 }
 .map[data-chart="night"] {
-  --chart-bg: #151a20; --chart-ink: #e8eaec; --chart-ink-2: #a8afb6; --chart-ink-3: #808891;
+  --chart-bg: #151a20; --chart-ink: #e6eaef; --chart-ink-2: #a6b0bc; --chart-ink-3: #86919f;
   --chart-paved: #2b3036; --chart-paved-edge: #4a5259; --chart-apron: #1d2126;
   --chart-runway: #c9ced3; --chart-runway-mark: #151a20;
   --chart-tower: #7aa7e0; --chart-field: #c4956a; --chart-zone: #7aa7e0; --chart-sector: #4a5259;
-  --chart-you: #e6b450;
+  --chart-you: #e070d8;
   --chart-water: #0a0d11; --chart-border: #3a434d; --chart-traffic: #6fa8ff;
 }
 .map:focus { outline: none; }
@@ -261,7 +263,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 .map-card-sub { font-size: 11px; line-height: 16px; color: var(--chart-ink-2); margin-bottom: 6px; }
 .map-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: 12px; line-height: 16px; }
 .map-card dt { color: var(--chart-ink-2); }
-.map-card dd { margin: 0; font-family: "B612 Mono", monospace; }
+.map-card dd { margin: 0; font-family: var(--mono); }
 
 .map-zoom { position: absolute; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 4px; }
 .map-tools { position: absolute; right: 60px; bottom: 16px; display: flex; flex-wrap: wrap; justify-content: flex-end;
@@ -280,7 +282,7 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); box-shadow: inset 0 -2px var(--ink-2); }
-.tab.now::after { content: " ·"; color: var(--amber); }  /* the calls of this phase */
+.tab.now::after { content: " ·"; color: var(--fms); }  /* the calls of this phase */
 
 /* --- phrases -------------------------------------------------------------------------------------------------- */
 
@@ -306,11 +308,11 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
   white-space: nowrap; color: var(--ink-2); font-family: var(--mono);
 }
 .ptt.ready .dot { background: var(--ink-2); }
-.ptt.off { color: var(--red); }
-.ptt.off .dot { background: var(--red); }
-.ptt.talking { color: var(--amber); border-color: var(--amber); background: var(--amber-bg); }
-.ptt.talking .dot { background: var(--amber); }
-.ptt.talking ~ .say-field #say-input { border-color: var(--amber); }
+.ptt.off { color: var(--warn); }
+.ptt.off .dot { background: var(--warn); }
+.ptt.talking { color: var(--fms); border-color: var(--fms); background: var(--fms-bg); }
+.ptt.talking .dot { background: var(--fms); }
+.ptt.talking ~ .say-field #say-input { border-color: var(--fms); }
 .ptt.talking ~ .say-field #say-input::placeholder { color: var(--ink); }
 .say-field { flex: 1; min-width: 0; }
 .say .secondary { height: 40px; }
@@ -337,7 +339,7 @@ button.quiet:hover { border-color: var(--line-strong); color: var(--ink); }
 .choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; color: var(--ink-2); }
 .choice > span { color: var(--ink-3); font-size: 12px; }
 .choice label { display: flex; align-items: center; gap: 8px; }
-.error { margin: 0 0 16px; padding: 10px 16px; background: var(--red-bg); box-shadow: inset 3px 0 var(--red); color: var(--red); }
+.error { margin: 0 0 16px; padding: 10px 16px; background: var(--warn-bg); box-shadow: inset 3px 0 var(--warn); color: var(--warn); }
 .actions { display: flex; justify-content: flex-end; padding-top: 20px; border-top: 1px solid var(--line-strong); }
 .load-row { display: flex; align-items: flex-end; gap: 12px; }
 .load-row .field { flex: 1; }
@@ -347,8 +349,8 @@ button.quiet:hover { border-color: var(--line-strong); color: var(--ink); }
 .manual > summary:hover { color: var(--ink); }
 .hint { margin: 0; color: var(--ink-3); font-size: 12px; line-height: 18px; }
 
-/* The briefing is the strip ATC will work with: ruled cells, the amber edge of the strip that is next */
-.briefing { margin-bottom: 24px; background: var(--strip); border: 1px solid var(--line-strong); box-shadow: inset 3px 0 var(--amber); }
+/* The briefing is the strip ATC will work with: ruled cells, the magenta edge of the strip that is next */
+.briefing { margin-bottom: 24px; background: var(--strip); border: 1px solid var(--line-strong); box-shadow: inset 3px 0 var(--fms); }
 .brief-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 12px 16px 12px 19px; border-bottom: 1px solid var(--line); }
 .brief-callsign { font-size: 22px; line-height: 28px; }
 .brief-say { color: var(--ink-2); }

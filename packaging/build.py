@@ -76,8 +76,8 @@ def third_party_licences() -> str:
         declared, texts = licence_texts(name)
         parts.append("=" * 100 + f"\n{dist.metadata['Name']} {dist.version}  -  {declared or 'see below'}\n" + "=" * 100)
         parts += [f"--- {file} ---\n{text.strip()}\n" for file, text in texts] or ["(no licence file in the package)\n"]
-    parts.append("=" * 100 + "\nFonts B612 and B612 Mono: SIL Open Font License 1.1, see atc/app/static/fonts/OFL.txt "
-                 "inside _internal.\n")
+    parts.append("=" * 100 + "\nFonts Atkinson Hyperlegible Next and Mono: SIL Open Font License 1.1, see "
+                 "atc/app/static/fonts/OFL-AtkinsonHyperlegible*.txt inside _internal.\n")
     return "\n".join(parts)
 
 

@@ -26,7 +26,7 @@ from atc.sim import livetraffic
 
 DEFAULT_PORT = 8350
 TITLE = "MSFS ATC"
-BACKGROUND = "#0b0d14"  # the page's background: no white flash while the window loads
+BACKGROUND = "#0b0e12"  # the page's background: no white flash while the window loads
 window_error = ""  # why the app window could not open, if it could not
 
 

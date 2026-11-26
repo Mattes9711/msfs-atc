@@ -1508,6 +1508,15 @@ O5. ✅ **The map in the look of a VATSIM radar map, offline** (user request 202
     in amber; a drag of less than 5 px counts as a click. **Airport badges** D, G, T, A after the name for the
     stations it has (ATIS left out), the one tuned on COM1 in amber. **Layer chips** Land, Sectors, Traffic,
     remembered in the page. The Night chart became a radar look: dark slate land on near-black sea.
+O6. **New design after the user's sketch "MSFS ATC, neues Design"** (2026-11-26, the glass cockpit at night), in
+    steps, each shown to the user. **1 ✅ colours and type:** slate with a little blue (`#0b0e12`..`#191e25`), one
+    signal colour, the FMS magenta `#e070d8` of the active leg, for "your turn" where amber was; orange `#f0a04b`
+    for warnings where red was; labels `#86919f`, 4.5:1 on every surface. Fonts Atkinson Hyperlegible Next and Mono
+    (Braille Institute, SIL OFL 1.1, variable, 170 KB) replace B612. **2** the overlay as sketched (COM large with
+    the next frequency, four cells cleared/squawk/QNH/runway, last call, the say line). **3** the window in three
+    columns: radio left, the talk in the middle, a small map with the briefing on the right (the big map stays a
+    view), phases as a bar on top, the say bar always at the bottom. Later, apart: live words that settle
+    (LocalAgreement) instead of rewriting the whole sentence.
 
 ### Later versions (agreed, in rough order)
 

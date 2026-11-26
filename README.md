@@ -73,8 +73,8 @@ Building the release: see [BUILD.md](BUILD.md). The plan and the decisions behin
 GPL-3.0-or-later (see [LICENSE](LICENSE)), because the voices use Piper and espeak-ng, which are GPL-3.0.
 The release lists every library with its licence in THIRD_PARTY_LICENSES.txt.
 
-Voices: Piper with the LibriTTS-R voice (CC BY 4.0) and the German Thorsten voice (CC0). Fonts: B612 and B612 Mono
-by Airbus and Intactile (SIL Open Font License 1.1). Design values after
+Voices: Piper with the LibriTTS-R voice (CC BY 4.0) and the German Thorsten voice (CC0). Fonts: Atkinson Hyperlegible Next and Mono by the Braille Institute of America
+(SIL Open Font License 1.1). Design values after
 [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0).
 
 Center sectors without Little Navmap (Germany only): made from the

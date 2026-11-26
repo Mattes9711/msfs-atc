@@ -33,7 +33,7 @@ downloaded on the first start with progress and loads; push-to-talk gets ready; 
 
 - **Read-only files** are found through `atc/paths.py` → `resources()`. That is the project folder while
   developing, and `sys._MEIPASS` (the `_internal` folder next to the .exe) in a build. They are:
-  - the page, `atc/app/static/` (index.html, app.css, app.js, icon.svg, `fonts/` with B612);
+  - the page, `atc/app/static/` (index.html, app.css, app.js, icon.svg, `fonts/` with Atkinson Hyperlegible);
   - `data/centers.json`, `data/centers_vatsim.json` and `data/stations_vatsim.json`.
 - **Everything the app writes** goes to the user's folders, never next to the .exe (an install under
   `C:\Program Files` may not write there):
@@ -133,7 +133,7 @@ downloaded on the first start with progress and loads; push-to-talk gets ready; 
 | pywebview, numpy, httpx2, PyAV | BSD | Include the licence texts. |
 | huggingface_hub, hf-xet, tokenizers | Apache-2.0 | Include the licence texts and NOTICE files. |
 | pywin32 | PSF | Include the licence text. |
-| Fonts B612 and B612 Mono (Airbus / Intactile, in `atc/app/static/fonts`) | SIL Open Font License 1.1 | Bundled so the app works offline; keep `fonts/OFL.txt` next to them. The fonts may be bundled and redistributed, but not sold on their own. |
+| Fonts Atkinson Hyperlegible Next and Mono (Braille Institute, in `atc/app/static/fonts`) | SIL Open Font License 1.1 | Bundled so the app works offline; keep `fonts/OFL-AtkinsonHyperlegible*.txt` next to them. The fonts may be bundled and redistributed, but not sold on their own. |
 | UI design values from [unslop](https://github.com/heydamir/unslop) | CC BY 4.0 | Credit to Damir Sokolovsky (@heydamir) is in `atc/app/static/app.css`; keep it, and add it to an About / credits page. |
 
 A `THIRD_PARTY_LICENSES.txt` should be generated for every build, e.g. with `pip-licenses --with-license-file`
