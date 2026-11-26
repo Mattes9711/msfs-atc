@@ -40,11 +40,11 @@ def overlay(tmp_path, wanted=True):
 
 def test_the_live_text_long_poll():
     live = LiveText()
-    assert live.wait(-1, 0) == {"v": 0, "text": "", "state": "idle"}  # differs: at once
+    assert live.wait(-1, 0) == {"v": 0, "text": "", "state": "idle", "settled": 0}  # differs: at once
     start = time.monotonic()
     assert live.wait(0, 0.1)["v"] == 0 and time.monotonic() - start >= 0.09  # nothing new: after the timeout
     threading.Timer(0.05, live.set, ("Hamburg Ground", "speaking")).start()
-    assert live.wait(0, 2) == {"v": 1, "text": "Hamburg Ground", "state": "speaking"}
+    assert live.wait(0, 2) == {"v": 1, "text": "Hamburg Ground", "state": "speaking", "settled": 0}
     live.set("Hamburg Ground", "speaking")  # the same again: no new version
     assert live.version == 1
 
@@ -52,7 +52,7 @@ def test_the_live_text_long_poll():
 def test_live_and_overlay_page_served(server):
     app, base = server
     app.live.set("Hamburg Ground", "speaking")
-    assert json.loads(get(base + "/api/live?v=-1")[2]) == {"v": 1, "text": "Hamburg Ground", "state": "speaking"}
+    assert json.loads(get(base + "/api/live?v=-1")[2]) == {"v": 1, "text": "Hamburg Ground", "state": "speaking", "settled": 0}
     assert json.loads(get(base + "/api/live?v=x")[2])["v"] == 1
     status, kind, body = get(base + "/overlay")
     assert status == 200 and kind.startswith("text/html") and b"overlay.js" in body

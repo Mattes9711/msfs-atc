@@ -60,12 +60,12 @@ function showLive(live) {
   $("say-key").classList.toggle("tx", speaking);
   text("say-key", speaking ? "Transmitting" : hearing ? "Recognising" : "Say");
   if (!hearing) return text("say", suggestion);
-  // Until the words settle (later: LocalAgreement) only the "still listening" mark is tentative, in grey
-  const tail = live.text ? (speaking ? " …" : "") : (speaking ? "Listening …" : "…");
+  // The settled words (they no longer change, LocalAgreement in atc/audio/voice.py), the tentative rest in grey
+  const words = live.text || "", settled = Math.min(live.settled || 0, words.length);
   const tent = document.createElement("span");
   tent.className = "tent";
-  tent.textContent = tail;
-  $("say").replaceChildren(live.text || "", tent);
+  tent.textContent = !words ? (speaking ? "Listening …" : "…") : words.slice(settled) + (speaking ? " …" : "");
+  $("say").replaceChildren(words.slice(0, settled), tent);
 }
 
 function showCompact(compact) {

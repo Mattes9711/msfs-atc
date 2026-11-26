@@ -239,6 +239,14 @@ let talking = false;
 
 let liveRow = null;  // the row at the end of the log while the pilot transmits
 
+// The settled words (they no longer change, LocalAgreement in atc/audio/voice.py) and the tentative rest, in grey,
+// with "…" while the key is held
+function liveWords(live, speaking) {
+  const text = live.text || "", settled = Math.min(live.settled || 0, text.length);
+  if (!text) return ["", speaking ? "Listening …" : "…"];
+  return [text.slice(0, settled), text.slice(settled) + (speaking ? " …" : "")];
+}
+
 function showLive(live) {
   talking = live.state !== "idle";
   const speaking = live.state === "speaking";
@@ -257,9 +265,8 @@ function showLive(live) {
   }
   liveRow.classList.toggle("recognising", !speaking);
   liveRow.firstChild.replaceChildren(element("span", "ls", speaking ? "Transmitting" : "Recognising"));
-  // Until the words settle (later: LocalAgreement) only the "still listening" mark is tentative, in grey
-  const tail = live.text ? (speaking ? " …" : "") : (speaking ? "Listening …" : "…");
-  liveRow.querySelector(".msg").replaceChildren(live.text || "", element("span", "tent", tail));
+  const [fixed, tentative] = liveWords(live, speaking);
+  liveRow.querySelector(".msg").replaceChildren(fixed, element("span", "tent", tentative));
   toEnd();
 }
 

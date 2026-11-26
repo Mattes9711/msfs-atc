@@ -1522,8 +1522,12 @@ O6. **New design after the user's sketch "MSFS ATC, neues Design"** (2026-11-26,
     the live line last), a small night map with the taxi brief (stand, holding point, route; `brief` in the status)
     on the right; a click on it opens the big map as a view. The phases are a bar on top (Clearance .. Taxi in, the
     one now edged magenta); the say bar with its "Hold <PTT key>" hint and the input are always at the bottom.
-    Below 1000 px the right column goes, below 760 px everything stacks. Later, apart: live words that settle
-    (LocalAgreement) instead of rewriting the whole sentence.
+    Below 1000 px the right column goes, below 760 px everything stacks. The small map grows with the window, a
+    third of it (320..560 px, the user's wish). **4 ✅ live words that settle** (LocalAgreement as in
+    whisper_streaming, `LocalAgreement` in atc/audio/voice.py): a word two live passes in a row agree on, after the
+    words already settled, never changes again; the rest stays tentative in grey. `/api/live` gives `settled`, the
+    number of characters at the start of `text` that are fixed. Not yet, from the sketch: live passes every
+    0.3-0.4 s over only the audio after the last settled word; a streaming model (sherpa-onnx) for the live text.
 
 ### Later versions (agreed, in rough order)
 

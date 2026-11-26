@@ -49,7 +49,7 @@ def wait_for(check, seconds=3.0):
 def test_words_while_speaking_then_the_full_pass():
     recorder, words, shown = HeldRecorder(), Words(), []
     listener = WhisperInput(recorder, words)
-    listener.live = lambda text, state: shown.append((text, state))
+    listener.live = lambda text, state, settled=0: shown.append((text, state))
     listener.live_every = 0.1
     result = []
     t = threading.Thread(target=lambda: result.append(listener.listen()))
@@ -76,7 +76,7 @@ def test_a_failing_window_never_stops_push_to_talk():
     recorder, words = HeldRecorder(), Words()
     recorder.release.set()
     listener = WhisperInput(recorder, words)
-    listener.live = lambda text, state: 1 / 0
+    listener.live = lambda text, state, settled=0: 1 / 0
     assert listener.listen() == "Hamburg Ground, DEABC, request taxi"
     listener.close()
 
@@ -115,7 +115,7 @@ def test_listening_shows_as_soon_as_the_key_is_down():
 
     recorder, shown = HeldRecorder(), []
     listener = WhisperInput(recorder, Slow())
-    listener.live = lambda text, state: shown.append((text, state))
+    listener.live = lambda text, state, settled=0: shown.append((text, state))
     threading.Thread(target=listener.listen, daemon=True).start()
     assert wait_for(lambda: ("", SPEAKING) in shown, seconds=0.5)
     assert recorder.so_far() is not None  # still held
@@ -134,7 +134,7 @@ def test_live_passes_to_the_live_model_the_full_pass_to_the_main_one():
     recorder, main, fast = HeldRecorder(), Words(), Words()
     listener = WhisperInput(recorder, main)
     listener.live_transcriber = fast
-    listener.live = lambda text, state: None
+    listener.live = lambda text, state, settled=0: None
     listener.live_every = 0.1
     t = threading.Thread(target=listener.listen)
     t.start()
@@ -188,3 +188,65 @@ def test_loading_the_live_model(monkeypatch):
     monkeypatch.setattr(setup, "ensure_model", offline)
     assert setup.load_live_transcriber(config, messages.append, main) is main  # slower live words, but some
     assert messages[-1].startswith("Live text uses small.en (base.en could not be loaded")
+
+
+def passes(*heard):
+    """What the window shows after each live pass: (settled words, tentative words)."""
+    from atc.audio.voice import LocalAgreement
+
+    agreement, shown = LocalAgreement(), []
+    for text in heard:
+        words, settled = agreement.update(text)
+        shown.append((words[:settled], words[settled:].strip()))
+    return shown
+
+
+def test_words_settle_when_two_passes_agree():
+    """The user's sketch (2026-11-26): the live text rewrote the whole sentence every pass and flickered. A word two
+    passes in a row agree on settles; only the end stays tentative, as in the sketch's timeline."""
+    assert passes("Taxi", "Taxi November tree", "Taxi November three via", "Taxi November three via November one",
+                  "Taxi November three via November, one two one") == [
+        ("", "Taxi"),
+        ("Taxi", "November tree"),
+        ("Taxi November", "three via"),
+        ("Taxi November three via", "November one"),
+        ("Taxi November three via November, one", "two one"),  # "November," is the same word as "November"
+    ]
+
+
+def test_settled_words_never_change():
+    shown = passes("Hamburg Ground", "Hamburg Ground Lufthansa", "Hamburg ground, Lufthansa 4AB")
+    assert shown[1] == ("Hamburg Ground", "Lufthansa") and shown[2] == ("Hamburg Ground Lufthansa", "4AB")
+
+
+def test_the_tentative_words_follow_on_from_the_settled_ones():
+    """Whisper may write an earlier part differently in a later pass: the rest lines up after the last settled
+    word, so nothing is shown twice or lost."""
+    shown = passes("Taxi November three via", "Taxi November three via November", "Taxi N three via November one")
+    assert shown[-1] == ("Taxi November three via November", "one")
+
+
+def test_a_shorter_pass_settles_nothing_new():
+    assert passes("Hamburg Ground request", "Hamburg")[-1] == ("Hamburg", "")
+
+
+def test_the_settled_words_reach_the_window():
+    recorder, words, shown = HeldRecorder(), Words(), []
+    listener = WhisperInput(recorder, words)
+    listener.live = lambda text, state, settled=0: shown.append((text, state, settled))
+    listener.live_every = 0.1
+    t = threading.Thread(target=listener.listen)
+    t.start()
+    assert wait_for(lambda: ("Hamburg Ground", SPEAKING, len("Hamburg Ground")) in shown)  # the second pass agrees
+    recorder.release.set()
+    t.join(5)
+    listener.close()
+    assert shown[0][2] == 0 and shown[-2] == ("Hamburg Ground", TRANSCRIBING, len("Hamburg Ground"))
+
+
+def test_the_page_gets_the_settled_count():
+    from atc.app.server import LiveText
+
+    live = LiveText()
+    live.set("Hamburg Ground Lufthansa", "speaking", 14)
+    assert live.wait(-1)["settled"] == 14

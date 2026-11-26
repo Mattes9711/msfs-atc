@@ -78,22 +78,23 @@ class LiveText:
     they change several times a transmission and stay out of the log; what counts comes as "heard" afterwards."""
 
     def __init__(self):
-        self.version, self.text, self.state = 0, "", "idle"
+        self.version, self.text, self.state, self.settled = 0, "", "idle", 0
         self.changed = threading.Condition()
 
-    def set(self, text: str, state: str) -> None:
+    def set(self, text: str, state: str, settled: int = 0) -> None:
+        """settled: how many characters at the start of text no longer change (the rest is shown tentative)."""
         with self.changed:
-            if (text, state) == (self.text, self.state):
+            if (text, state, settled) == (self.text, self.state, self.settled):
                 return
             self.version += 1
-            self.text, self.state = text, state
+            self.text, self.state, self.settled = text, state, settled
             self.changed.notify_all()
 
     def wait(self, version: int, timeout: float = LIVE_WAIT_S) -> dict:
         """As soon as the version differs from the one given (at once if it already does), else after timeout."""
         with self.changed:
             self.changed.wait_for(lambda: self.version != version, timeout)
-            return {"v": self.version, "text": self.text, "state": self.state}
+            return {"v": self.version, "text": self.text, "state": self.state, "settled": self.settled}
 
 
 class WindowInput:

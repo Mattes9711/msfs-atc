@@ -64,6 +64,44 @@ def words(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
+def _key(word: str) -> str:
+    """A word as compared between live passes: "November," and "november" are the same word."""
+    return re.sub(r"[^a-z0-9]", "", word.lower())
+
+
+class LocalAgreement:
+    """Live words that settle (the user's sketch, 2026-11-26; LocalAgreement as in whisper_streaming): every live
+    pass hears the whole transmission again and may rewrite all of it, which looked like flicker. A word two passes
+    in a row agree on, after the words already settled, settles and is never changed again; the rest stays tentative.
+
+    The passes are lined up after the last settled word: whisper may write the same words differently earlier on
+    ("November three" or "N3"), and the tentative words should still follow on from what is shown."""
+
+    def __init__(self):
+        self.settled: list[str] = []
+        self.last: list[str] = []  # the previous pass's words after the settled ones
+
+    def _after_settled(self, heard: list[str]) -> int:
+        n = len(self.settled)
+        if not n:
+            return 0
+        end = _key(self.settled[-1])
+        at = [j for j in range(1, len(heard) + 1) if _key(heard[j - 1]) == end]
+        return min(at, key=lambda j: abs(j - n)) if at else min(n, len(heard))
+
+    def update(self, text: str) -> tuple[str, int]:
+        """The words to show for this pass, and how many characters at their start are settled."""
+        heard = text.split()
+        new = heard[self._after_settled(heard):]
+        agree = 0
+        while agree < min(len(new), len(self.last)) and _key(new[agree]) and _key(new[agree]) == _key(self.last[agree]):
+            agree += 1
+        self.settled += new[:agree]
+        self.last = new[agree:]
+        settled = " ".join(self.settled)
+        return " ".join(w for w in (settled, " ".join(self.last)) if w), len(settled)
+
+
 PROMPT_WORDS = words(AVIATION_PROMPT)
 
 
@@ -76,7 +114,9 @@ class WhisperInput:
         self.save_dir, self.clock = save_dir, clock
         self.sink = None
         self.context: Callable[[], str] | None = None  # the flight's words for the whisper prompt, if set
-        self.live: Callable[[str, str], None] | None = None  # live text (text, state), if set and the recorder can
+        # live text (text, state, settled: how many characters at its start no longer change), if set and the
+        # recorder can
+        self.live: Callable[[str, str, int], None] | None = None
         self.live_every = LIVE_EVERY_S
         self.live_wanted = True  # the setting whisper.live_text
         self.lock = threading.Lock()  # one transcription at a time per model
@@ -84,7 +124,8 @@ class WhisperInput:
         self.live_lock = threading.Lock()
         self.closed = threading.Event()
         self.worker: threading.Thread | None = None
-        self.so_far = ""  # the last live words of this transmission, shown on while the full pass runs
+        self.so_far: tuple[str, int] = ("", 0)  # the last live words of this transmission and how much of them is
+        # settled, shown on while the full pass runs
 
     def attach(self, sink) -> None:
         """Where to show what was heard (the live loop attaches its sink before listening starts)."""
@@ -112,10 +153,10 @@ class WhisperInput:
             return (self.transcriber.transcribe(audio, context) if context
                     else self.transcriber.transcribe(audio)).strip()
 
-    def _show_live(self, text: str, state: str) -> None:
+    def _show_live(self, text: str, state: str, settled: int = 0) -> None:
         if self.live is not None:
             try:
-                self.live(text, state)
+                self.live(text, state, settled)
             except Exception:  # the window's live text must never stop push-to-talk
                 pass
 
@@ -129,12 +170,12 @@ class WhisperInput:
         """While push-to-talk is held: "speaking" at once (the window shows "Listening …" while the key is down),
         then every live_every seconds the words so far. A live pass takes 1.5-2 s on the user's PC with small.en
         on the CPU, about 0.5 s with base.en (the live model, 2026-11-19)."""
-        last, done, announced = None, 0, False
+        last, done, announced, agreement = None, 0, False, LocalAgreement()
         while not self.closed.is_set():
             audio = self.recorder.so_far()
             now = time.monotonic()  # not self.clock: that one times the full pass
             if audio is None:
-                last, done, announced = None, 0, False
+                last, done, announced, agreement = None, 0, False, LocalAgreement()
                 time.sleep(0.02)
                 continue
             if not announced:
@@ -150,8 +191,8 @@ class WhisperInput:
             except Exception:
                 continue
             if self.recorder.so_far() is not None and text:  # not released meanwhile: still speaking
-                self.so_far = text
-                self._show_live(text, SPEAKING)
+                self.so_far = agreement.update(text)
+                self._show_live(self.so_far[0], SPEAKING, self.so_far[1])
 
     def listen(self) -> str | None:
         self._start_live()
@@ -166,7 +207,7 @@ class WhisperInput:
                 return None  # closed
             seconds = audio.size / SAMPLE_RATE
             if seconds < MIN_SECONDS:
-                self.so_far = ""
+                self.so_far = ("", 0)
                 self._show_live("", IDLE)
                 continue  # tapped by accident
             peak = float(np.abs(audio).max())
@@ -176,7 +217,7 @@ class WhisperInput:
             if self.save_dir:
                 save_wav(audio, self.save_dir)
             start = self.clock()
-            self._show_live(self.so_far, TRANSCRIBING)
+            self._show_live(self.so_far[0], TRANSCRIBING, self.so_far[1])
             try:
                 text = self._transcribe(audio)
             except Exception as e:  # one failed transmission must not end push-to-talk for the flight
@@ -184,7 +225,7 @@ class WhisperInput:
                 self._show("notice", f"could not transcribe that transmission ({e}): say again")
                 continue
             finally:
-                self.so_far = ""
+                self.so_far = ("", 0)
                 self._show_live("", IDLE)
             took = self.clock() - start
             if not text:
