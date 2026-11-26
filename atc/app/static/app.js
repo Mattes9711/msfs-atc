@@ -59,12 +59,13 @@ function show(state) {
   }
   const p = state.plan;
   document.body.classList.toggle("running", running);
-  for (const id of ["strip-flight", "callsign-key", "phase-cell", "field"]) $(id).hidden = !running;
+  for (const id of ["phases", "values", "field"]) $(id).hidden = !running;
   if (!running) {
-    $("next-com").hidden = true;
+    for (const id of ["next-com", "atis-row"]) $(id).hidden = true;
     text("st-com", "---.---");
     text("st-tuned", "No flight");
   }
+  showConsole();
   text("flight-callsign", running && p ? p.callsign : "MSFS ATC");
   text("flight-route", running && p ? `${p.departure} → ${p.destination || "----"}` : "");
   $("flight-route").title = running && p ? [p.aircraft, p.cruise_ft ? level(p.cruise_ft) : ""].filter(Boolean).join(" · ") : "";
@@ -80,9 +81,14 @@ function show(state) {
   if (running) {
     setupShownFor = null;
     $("say-input").focus();
+    loadMap();  // the small map on the right
   }
   for (const id of ["tab-map", "tab-phrases"]) $(id).disabled = !running;  // only with a flight
   if (!running && $("settings").hidden) markRail("tab-atc");
+}
+
+function showConsole() {  // the call that is due and the say bar: only in a flight, not over the settings
+  $("console").hidden = !running || !$("settings").hidden;
 }
 
 function markRail(id) {  // the views at the foot of the stack show which one is open
@@ -111,11 +117,13 @@ function showStatus(s) {
 
   const a = s.airport;
   text("st-qnh", a.qnh || "----");
+  text("st-wind", a.wind || "---");
+  const atis = a.frequencies.find((f) => f.label === "ATIS");  // its own row under COM 1, with the letter
+  $("atis-row").hidden = !atis;
+  if (atis) { showFreq($("st-atis-khz"), atis.khz); text("st-atis", s.atis ? `Information ${s.atis}` : "no information yet"); }
   text("ap-ident", a.ident);
   text("ap-name", a.name);
-  text("ap-info", [a.runway && `Runway ${a.runway} in use`, s.atis && `ATIS ${s.atis}`,
-                   a.wind && `wind ${a.wind}`].filter(Boolean).join(" · "));
-  $("ap-freqs").replaceChildren(...a.frequencies.map((f) => {  // a ruled list: label | frequency
+  $("ap-freqs").replaceChildren(...a.frequencies.filter((f) => f !== atis).map((f) => {  // a ruled list: label | frequency
     const item = document.createElement("div");
     item.className = "freq" + (f.khz === s.com1_khz ? " tuned" : "");
     const key = document.createElement("span");
@@ -132,10 +140,11 @@ function showStatus(s) {
   if (s.controller && s.controller_khz) stationKhz.set(s.controller, s.controller_khz);
   for (const label of document.querySelectorAll(".ls[data-station]")) {  // rows written before we knew the frequency
     const khz = stationKhz.get(label.dataset.station);
-    if (khz) { label.parentElement.querySelector(".lf").textContent = freq(khz); delete label.dataset.station; }
+    if (khz) { label.parentElement.title = freq(khz); delete label.dataset.station; }
   }
 
-  text("st-phase", s.phase.replace("_", " ").replace(/^./, (c) => c.toUpperCase()));
+  showPhases(s.phase);
+  showTaxiBrief(s.brief);
   text("st-runway", s.runway || "--");
   text("st-sid", [s.flight.sid, s.flight.star].filter(Boolean).join(" / ") || "-");
   text("st-cleared", s.cleared || "-");
@@ -146,7 +155,6 @@ function showStatus(s) {
   $("ptt").className = "ptt " + (s.ptt || "") + (talking ? " talking" : "");
   $("overlay-button").hidden = s.overlay === null || s.overlay === undefined;  // only in the app window
   $("overlay-button").setAttribute("aria-pressed", String(Boolean(s.overlay)));
-  text("overlay-button", s.overlay ? "Overlay: on" : "Overlay: off");
   showPtt();
   showBanner();
 }
@@ -155,6 +163,35 @@ function showPtt() {  // "Transmitting" while push-to-talk is held, else which k
   const s = status;
   text("ptt-text", talking ? "Transmitting" : !s ? "PTT"
     : s.ptt === "ready" ? "PTT " + s.ptt_key.toUpperCase() : s.ptt === "off" ? "PTT off" : "PTT …");
+  // In the say bar: which key to hold, while it is ready and nobody talks
+  $("ptt-hint").hidden = talking || !s || s.ptt !== "ready";
+  if (s && s.ptt_key) text("ptt-key", s.ptt_key.replace(/\b\w/g, (c) => c.toUpperCase()));
+}
+
+// The phases in the bar, as the pilot thinks of them; each covers some of the controller's (atc/controller/common.py)
+const PHASE_STEPS = [["Clearance", ["clearance", "cleared"]], ["Pushback", ["pushback"]], ["Taxi", ["taxi"]],
+  ["Takeoff", ["takeoff"]], ["Departure", ["airborne", "climb"]], ["Center", ["enroute"]],
+  ["Approach", ["arrival", "approach"]], ["Landing", ["final", "landing"]], ["Taxi in", ["vacating", "taxi_in"]]];
+let phasesShown = null;
+
+function showPhases(phase) {
+  if (phase === phasesShown) return;
+  phasesShown = phase;
+  const now = PHASE_STEPS.findIndex(([, phases]) => phases.includes(phase));
+  $("phases").replaceChildren(...PHASE_STEPS.map(([name], i) => {
+    const step = element("li", i < now ? "done" : i === now ? "now" : "", name);
+    if (i === now) step.setAttribute("aria-current", "step");
+    return step;
+  }));
+}
+
+function showTaxiBrief(brief) {  // under the small map: the stand, then the holding point and the taxiways ATC gave
+  const b = brief || {};
+  for (const [row, id, value] of [["br-stand-row", "br-stand", b.stand], ["br-hold-row", "br-hold", b.holding_point],
+                                  ["br-route-row", "br-route", b.route]]) {
+    $(row).hidden = !value;
+    text(id, value || "");
+  }
 }
 
 let lastWarning = null;  // {text, time} of the last "stop immediately" / "go around"
@@ -181,7 +218,7 @@ function showSuggestion(s) {
   const next = s && s.suggestion;
   $("next").hidden = !next;
   if (!next) return;
-  text("next-title", next.title === "Read back" ? "Read back" : next.station ? `Next call · ${next.station}` : "Next call");
+  text("next-title", next.title === "Read back" ? "Read back" : next.station ? `Say · ${next.station}` : "Say");
   if (next.text === suggested) return;
   suggested = next.text;
   text("next-text", next.text);
@@ -200,12 +237,30 @@ $("overlay-button").addEventListener("click", async () => {
 const SAY_PLACEHOLDER = $("say-input").placeholder;
 let talking = false;
 
+let liveRow = null;  // the row at the end of the log while the pilot transmits
+
 function showLive(live) {
   talking = live.state !== "idle";
+  const speaking = live.state === "speaking";
   $("ptt").classList.toggle("talking", talking);
   showPtt();
-  $("say-input").placeholder = !talking ? SAY_PLACEHOLDER
-    : (live.text || "Listening") + (live.state === "speaking" ? " …" : " (recognising)");
+  $("say-input").placeholder = !talking ? SAY_PLACEHOLDER : speaking ? "Listening …" : "Recognising …";
+  if (!talking) {
+    if (liveRow) { liveRow.remove(); liveRow = null; }
+    return;
+  }
+  if (!liveRow) {
+    liveRow = element("li", "live-row");
+    liveRow.append(element("div", "who"), element("div", "body"));
+    liveRow.lastChild.append(element("div", "msg"));
+    log.append(liveRow);
+  }
+  liveRow.classList.toggle("recognising", !speaking);
+  liveRow.firstChild.replaceChildren(element("span", "ls", speaking ? "Transmitting" : "Recognising"));
+  // Until the words settle (later: LocalAgreement) only the "still listening" mark is tentative, in grey
+  const tail = live.text ? (speaking ? " …" : "") : (speaking ? "Listening …" : "…");
+  liveRow.querySelector(".msg").replaceChildren(live.text || "", element("span", "tent", tail));
+  toEnd();
 }
 
 async function followLive() {
@@ -283,19 +338,40 @@ function showPhrases() {
 
 // --- views ---------------------------------------------------------------------------------------------------
 
-const VIEWS = { atc: "view-atc", map: "map", phrases: "phrases" };  // view button → the element it shows
+const VIEWS = ["atc", "map", "phrases"];  // the view buttons, "tab-" + name
+let bigMap = false;  // the map fills the middle (Map) instead of sitting small on the right
 
 function showView(name) {
   if (!$("settings").hidden) closeSettings();
   markRail("tab-" + name);
   if (!running) return;  // "Flight" before a flight is the New flight screen
-  for (const [tab, element] of Object.entries(VIEWS)) $(element).hidden = tab !== name;
+  $("view-atc").hidden = name !== "atc";
+  $("phrases").hidden = name !== "phrases";
+  placeMap(name === "map");
   if (name === "phrases") loadPhrases();
-  else if (name === "map") loadMap();
-  else toEnd();
+  else if (name === "atc") toEnd();
 }
 
-for (const tab of Object.keys(VIEWS)) $("tab-" + tab).addEventListener("click", () => showView(tab));
+function placeMap(big) {  // one map, moved between the middle and the small frame on the right
+  const map = $("map");
+  bigMap = big;
+  (big ? $("talk") : $("mini-map")).append(map);
+  map.hidden = false;
+  map.tabIndex = big ? 0 : -1;  // small, the frame is what takes the focus and the click
+  map.dataset.chart = big ? chartTheme : "night";  // small it sits in the dark console
+  $("flight").classList.toggle("big-map", big);
+  $("flight-side").hidden = big;
+  if (!big) { follow = true; picked = null; }
+  if (running) loadMap();
+}
+
+for (const tab of VIEWS) $("tab-" + tab).addEventListener("click", () => showView(tab));
+$("mini-map").addEventListener("click", () => showView("map"));
+$("mini-map").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  showView("map");
+});
 
 // --- map: drawn by us on a canvas as a chart, no map tiles, so it works offline -----------------------------------
 // Close in it is an airport diagram (taxiways as paved surfaces to their real width, runways filled, holding positions,
@@ -982,7 +1058,7 @@ function pan(dx, dy) {  // move the camera by pixels on the map
 
 function setChartTheme(theme) {
   chartTheme = theme;
-  $("map").dataset.chart = theme;
+  if (bigMap) $("map").dataset.chart = theme;
   $("map-theme").setAttribute("aria-pressed", String(theme === "night"));
   try { localStorage.setItem("chart-theme", theme); } catch (error) { /* only for this window */ }
   drawMap();
@@ -1003,6 +1079,7 @@ for (const chip of document.querySelectorAll(".map-tools .layer")) {  // the lay
   });
 }
 setChartTheme(chartTheme);
+placeMap(false);
 $("map-canvas").addEventListener("wheel", (event) => {
   event.preventDefault();
   const r = event.currentTarget.getBoundingClientRect();
@@ -1080,20 +1157,22 @@ function row(e) {
   const li = document.createElement("li");
   li.className = (RADIO.has(e.kind) ? "" : "note ") + e.kind + (isWarning(e) ? " warn" : "");
   if (!RADIO.has(e.kind)) {
-    li.textContent = `${LABELS[e.kind] || e.kind}: ${e.text}`;
+    li.append(element("div", "who", LABELS[e.kind] || e.kind), element("div", "body", e.text));
     return li;
   }
   const [khz, who] = badge(e);
-  const frequency = element("span", "lf", khz);
   const label = element("span", "ls", who);
   if (!["pilot", "cabin", "copilot"].includes(e.kind) && e.station && !stationKhz.has(e.station)) {
     label.dataset.station = e.station;  // its frequency is filled in later
   }
   if (e.kind === "pilot" && !(status && status.com1_khz)) label.dataset.station = "You";
-  // A script: who, on which frequency, when; then what was said
-  const meta = element("div", "meta");
-  meta.append(label, frequency, element("span", "time", utc(e.time)));
-  li.append(meta, element("div", "msg", e.text));
+  // A script: who and when (the frequency on hover), then what was said
+  const head = element("div", "who");
+  head.append(label, element("span", "time", utc(e.time)));
+  if (khz) head.title = khz;
+  const body = element("div", "body");
+  body.append(element("div", "msg", e.text));
+  li.append(head, body);
   return li;
 }
 
@@ -1134,16 +1213,16 @@ function addEvent(e) {
   if (HIDDEN.has(e.kind)) return;
   if (e.kind === "readback") {  // a quiet line under the pilot's own transmission instead of a row of its own
     const mine = [...log.querySelectorAll("li.pilot, li.copilot")].pop();
-    if (mine && !mine.querySelector(".meta.ok")) {
+    if (mine && !mine.querySelector(".ok")) {
       mine.classList.remove("gap");  // a readback belongs to the exchange it answers
-      mine.append(element("div", "meta ok", " Readback correct"));
+      mine.querySelector(".body").append(element("div", "ok", "Readback correct"));
       toEnd();
       return;
     }
   }
   const li = row(e);
   markExchange(li, e);
-  log.append(li);
+  log.insertBefore(li, liveRow);  // the words being spoken stay the last row
   keepAtEnd.observe(li);
   if (isWarning(e)) { lastWarning = { text: e.text, time: e.time }; showBanner(); }
   toEnd();
@@ -1153,6 +1232,7 @@ function clearLog(first) {
   keepAtEnd.disconnect();
   keepAtEnd.observe(log);
   log.replaceChildren(row(first));
+  liveRow = null;
   stickToEnd = true;
   lastWarning = null;
   lastRadioTime = 0;
@@ -1342,6 +1422,7 @@ async function openSettings() {
   screenBeforeSettings = $("flight").hidden ? "setup" : "flight";
   for (const id of ["setup", "flight"]) $(id).hidden = true;
   $("settings").hidden = false;
+  showConsole();
   markRail("settings-button");
   text("settings-status", "");
   showSection("general");
@@ -1352,8 +1433,9 @@ async function openSettings() {
 function closeSettings() {
   $("settings").hidden = true;
   $(screenBeforeSettings || "setup").hidden = false;
-  const open = Object.keys(VIEWS).find((tab) => !$(VIEWS[tab]).hidden);
-  markRail(screenBeforeSettings === "flight" && open ? "tab-" + open : "tab-atc");
+  showConsole();
+  const open = bigMap ? "map" : !$("phrases").hidden ? "phrases" : "atc";
+  markRail(screenBeforeSettings === "flight" ? "tab-" + open : "tab-atc");
 }
 
 async function saveSettings() {
@@ -1409,7 +1491,7 @@ $("settings-save").addEventListener("click", saveSettings);
 
 setInterval(() => { text("utc", utc()); }, 1000);
 setInterval(pollStatus, 1000);
-setInterval(() => { if (running && !$("map").hidden) drawMap(); }, 250);  // traffic rolls smoothly between polls
+setInterval(() => { if (running && bigMap) drawMap(); }, 250);  // traffic rolls smoothly between polls (small: each poll)
 text("utc", utc());
 api("/api/state").then((state) => { show(state); connect(state.session_from); });
 document.fonts.ready.then(toEnd);

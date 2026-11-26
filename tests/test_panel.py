@@ -46,3 +46,17 @@ def test_the_push_to_talk_light(server):  # noqa: F811
     post(base + "/api/start", PLAN)
     st = json.loads(get(base + "/api/status")[2])
     assert st["ptt"] in ("loading", "off") and st["ptt_key"] == "Right Ctrl"  # tests have no microphone
+
+
+def test_taxi_brief_stand_then_holding_point_and_taxiways(eddh, eddm):
+    s = Session(eddh, destination=eddm)
+    s.tick()
+    brief = s.atc.status()["brief"]
+    assert brief["stand"] and brief["holding_point"] is None and brief["route"] is None  # parked, no taxi yet
+    s.say(GROUND, "Hamburg Ground, Lufthansa 4AB, request IFR clearance to Munich, information alpha")
+    s.say(GROUND, f"cleared to Munich, Amluh 2G, runway 23, climb 5000 feet, squawk {s.atc.squawk}, Lufthansa 4AB")
+    s.say(GROUND, "Lufthansa 4AB, request push and start")
+    s.say(GROUND, "Lufthansa 4AB, request taxi")
+    brief = s.atc.status()["brief"]
+    assert brief["stand"] is None and brief["holding_point"] == "A3 · 23"  # what ATC gave
+    assert brief["route"] == (" ".join(s.atc.route_out.taxiways) or None)

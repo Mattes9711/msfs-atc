@@ -1,7 +1,11 @@
 """What the flight screen shows besides the radio log (Milestone 5, R1): the airport with its frequencies, the
-station to call next, the flight in one line. Only reads the controller, like suggest.py and mapdata.py."""
-from atc.controller.common import best_frequency, labelled
+station to call next, the flight in one line, the taxi brief. Only reads the controller, like suggest.py and
+mapdata.py."""
+from atc.airport.geo import distance_nm
+from atc.controller.common import AT_STAND_M, PHASES, best_frequency, labelled
 from atc.flightplan.route import SID
+from atc.phraseology.taxi import holding_point, route_names
+from atc.sim.traffic import M_PER_NM
 
 # How the frequency list names each job, in the order a flight uses them
 # Info: a small field's station (Milestone 9 B). UNICOM (UC) is left out: in the German data it is Langen FIS
@@ -51,3 +55,31 @@ def flight_line(atc) -> dict:
     route = atc.plan.route.upper().split()
     sid = atc.plan.sid or (route[0] if route and SID.fullmatch(route[0]) else None)
     return {"sid": sid, "star": atc.plan.star, "destination": atc.plan.destination}
+
+
+def stand_name(stand) -> str:
+    """As a chart writes it: "G201" for a gate, "12" for a spot on a GA ramp."""
+    return stand.name.replace(" ", "") if not stand.is_ga else stand.name.split()[-1]
+
+
+def taxi_brief(atc) -> dict:
+    """Under the small map (O6): the stand, the holding point and the taxiways, as far as ATC has given them. Before
+    the taxi out the stand the aircraft stands at; after landing the stand ATC gave. None for what isn't known."""
+    phase, state = PHASES.index(atc.phase), atc.state
+    stand = route = point = None
+    if phase <= PHASES.index("pushback") and state is not None:
+        def metres(p):
+            return distance_nm(p.lat, p.lon, state.lat, state.lon) * M_PER_NM
+        near = [p for p in atc.airport.parking if metres(p) <= AT_STAND_M]
+        stand = min(near, key=metres) if near else None
+    elif phase >= PHASES.index("vacating"):
+        stand = atc.stand_in
+    if atc.phase == "taxi" and atc.route_out is not None:
+        route = atc.route_out
+        point = holding_point(route)
+        point = f"{point} · {atc.runway}" if point else atc.runway
+    elif phase >= PHASES.index("vacating"):
+        route = atc.route_in
+    names = route_names(route)
+    return {"stand": stand_name(stand) if stand else None, "holding_point": point,
+            "route": " ".join(names) if names else None}

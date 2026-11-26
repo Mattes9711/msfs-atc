@@ -9,42 +9,42 @@
 </head>
 <body>
   <div class="app">
-    <!-- The flight strip: what a controller's paper strip holds, ruled cells in one row -->
-    <header class="strip" aria-label="Flight strip">
-      <div class="cell lead">
-        <span class="key" id="callsign-key" hidden>Callsign</span>
-        <span class="callsign num" id="flight-callsign">MSFS ATC</span>
-      </div>
-      <div class="strip-flight" id="strip-flight" hidden>
-        <div class="cell"><span class="key">Route</span><span class="num" id="flight-route"></span></div>
-        <div class="cell"><span class="key">Runway</span><span class="num" id="st-runway">--</span></div>
-        <div class="cell"><span class="key">SID / STAR</span><span class="num" id="st-sid">-</span></div>
-        <div class="cell"><span class="key">Cleared</span><span class="num" id="st-cleared">-</span></div>
-        <div class="cell"><span class="key">Squawk</span><span class="num" id="st-squawk">----</span></div>
-        <div class="cell"><span class="key">QNH</span><span class="num" id="st-qnh">----</span></div>
-      </div>
-      <div class="strip-end">
-        <div class="cell phase" id="phase-cell" hidden><span class="key">Phase</span><span id="st-phase">-</span></div>
+    <!-- The bar: the flight, the phase it is in, the overlay, the link, the time -->
+    <header class="bar" aria-label="Flight">
+      <span class="flight num"><span id="flight-callsign">MSFS ATC</span><span id="flight-route"></span></span>
+      <ol class="phases" id="phases" aria-label="Phases" hidden></ol>
+      <span class="bar-end">
+        <button type="button" class="chip" id="overlay-button" hidden aria-pressed="false" title="A small window over the sim with frequency, last call, cleared altitude, squawk, QNH and what to say (MSFS in windowed or borderless mode)">Overlay</button>
         <span class="link" id="link" title="Connection to the app"><span class="dot" aria-hidden="true"></span><span id="link-text">…</span></span>
         <span class="utc num" id="utc">----Z</span>
-      </div>
+      </span>
     </header>
 
-    <!-- The radio stack: your frequency first and largest, the next one, the field's frequencies; the views below -->
+    <!-- The radio column: COM 1 first and largest, the next station, the ATIS; the values ATC gave; the field's
+         frequencies; the views at its foot -->
     <aside class="stack" aria-label="Radio">
-      <div class="com">
-        <span class="key">Active</span>
-        <span class="com-freq num" id="st-com">---.---</span>
-        <span class="com-station" id="st-tuned">No flight</span>
+      <div class="radio on">
+        <span class="key">COM 1 · <span id="st-tuned">No flight</span></span>
+        <span class="f num" id="st-com">---.---</span>
       </div>
-      <div class="com next" id="next-com" hidden>
-        <span class="key">Next</span>
-        <span class="com-freq num" id="st-next">---.---</span>
-        <span class="com-station" id="st-next-name"></span>
+      <div class="radio next" id="next-com" hidden>
+        <span class="key">Next · <span id="st-next-name"></span></span>
+        <span class="f num" id="st-next">---.---</span>
       </div>
+      <div class="radio" id="atis-row" hidden>
+        <span class="key">ATIS · <span id="st-atis"></span></span>
+        <span class="f num" id="st-atis-khz">---.---</span>
+      </div>
+      <dl class="values" id="values" hidden>
+        <dt>Cleared</dt><dd id="st-cleared">-</dd>
+        <dt>Runway</dt><dd id="st-runway">--</dd>
+        <dt>SID / STAR</dt><dd id="st-sid">-</dd>
+        <dt>Squawk</dt><dd id="st-squawk">----</dd>
+        <dt>QNH</dt><dd id="st-qnh">----</dd>
+        <dt>Wind</dt><dd id="st-wind">---</dd>
+      </dl>
       <section class="field-freqs" id="field" aria-label="Airport" hidden>
         <div class="field-head"><span class="icao num" id="ap-ident">----</span><span class="field-name" id="ap-name"></span></div>
-        <span class="field-info" id="ap-info"></span>
         <div class="freqs" id="ap-freqs"></div>
       </section>
 
@@ -133,70 +133,66 @@
 
       <!-- The flight -->
       <main id="flight" class="screen" hidden>
-        <div class="view" id="view-atc">
-          <!-- Only for a warning: stop, go around -->
-          <div class="banner" id="banner" role="alert" hidden><span class="banner-title" id="banner-title"></span><span class="banner-text" id="banner-text"></span></div>
+        <section class="talk" id="talk">
+          <div class="view" id="view-atc">
+            <!-- Only for a warning: stop, go around -->
+            <div class="banner" id="banner" role="alert" hidden><span class="banner-title" id="banner-title"></span><span class="banner-text" id="banner-text"></span></div>
 
-          <ol class="log" id="log" aria-label="Radio log"></ol>
+            <ol class="log" id="log" aria-label="Radio log"></ol>
 
-          <!-- The call that is due: the one bright thing on the screen -->
-          <button type="button" class="next-call" id="next" hidden title="Put it in the text box">
-            <span class="next-body"><span class="key" id="next-title">Next call</span><span class="next-text" id="next-text"></span></span>
-            <span class="use">Use</span>
-          </button>
 
-          <div class="calls" aria-label="Calls">
-            <button type="button" class="chip" data-call="say again">Say again</button>
-            <button type="button" class="chip" data-call="wind check">Wind check</button>
-            <button type="button" class="chip" data-call="radio check">Radio check</button>
-            <span class="calls-gap"></span>
-            <button type="button" class="chip" id="copilot-button" aria-pressed="false" title="The co-pilot reads back, tunes and checks in, and makes the calls as you go; also: say &quot;copilot, you have the radio&quot;">Co-pilot radio: off</button>
-            <button type="button" class="chip" id="copilot-next" hidden title="The co-pilot makes the call that is due">Co-pilot: next call</button>
-            <button type="button" class="chip" id="overlay-button" hidden aria-pressed="false" title="A small window over the sim with frequency, last call, cleared altitude, squawk, QNH and what to say (MSFS in windowed or borderless mode)">Overlay: off</button>
+            <div class="calls" aria-label="Calls">
+              <button type="button" class="chip" data-call="say again">Say again</button>
+              <button type="button" class="chip" data-call="wind check">Wind check</button>
+              <button type="button" class="chip" data-call="radio check">Radio check</button>
+              <span class="calls-gap"></span>
+              <button type="button" class="chip" id="copilot-button" aria-pressed="false" title="The co-pilot reads back, tunes and checks in, and makes the calls as you go; also: say &quot;copilot, you have the radio&quot;">Co-pilot radio: off</button>
+              <button type="button" class="chip" id="copilot-next" hidden title="The co-pilot makes the call that is due">Co-pilot: next call</button>
+            </div>
           </div>
-        </div>
 
-        <div class="view map" id="map" hidden tabindex="0" data-chart="paper">
-          <canvas id="map-canvas" aria-label="Chart: your aircraft, the route, airports, taxiways, control zones, Center sectors and traffic. Drag or use the arrow keys to move, the wheel or + and − to zoom"></canvas>
-          <div class="map-band" id="map-band" hidden aria-label="Frequencies near the middle of the map"></div>
-          <div class="map-zoom">
-            <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in">+</button>
-            <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out">−</button>
+          <div class="view phrases" id="phrases" hidden>
+            <div class="groups" role="tablist" aria-label="Phrase groups" id="phrase-groups"></div>
+            <div class="phrase-list" id="phrase-list"></div>
           </div>
-          <div class="map-card" id="map-card" hidden aria-live="polite">
-            <div class="map-card-head"><strong id="card-callsign"></strong>
-              <button type="button" class="icon-button" id="card-close" aria-label="Close">×</button></div>
-            <div class="map-card-sub" id="card-type"></div>
-            <dl>
-              <dt>Level</dt><dd id="card-alt"></dd>
-              <dt>GS</dt><dd id="card-gs"></dd>
-              <dt>HDG</dt><dd id="card-hdg"></dd>
-            </dl>
-          </div>
-          <div class="map-tools">
-            <button type="button" class="chip" id="map-follow" hidden title="Back to your aircraft; the map then moves with it">Follow</button>
-            <button type="button" class="chip layer" data-layer="land" aria-pressed="true" title="Land, sea and borders (Natural Earth)">Land</button>
-            <button type="button" class="chip layer" data-layer="sectors" aria-pressed="true" title="Control zones and Center sectors">Sectors</button>
-            <button type="button" class="chip layer" data-layer="traffic" aria-pressed="true" title="Other aircraft; click one for its details">Traffic</button>
-            <button type="button" class="chip" id="map-theme" aria-pressed="false" title="The chart in white (day) or dark (night)">Night</button>
-          </div>
-        </div>
 
-        <div class="view phrases" id="phrases" hidden>
-          <div class="groups" role="tablist" aria-label="Phrase groups" id="phrase-groups"></div>
-          <div class="phrase-list" id="phrase-list"></div>
-        </div>
+        </section>
 
-        <!-- Speak or type: the base of the console -->
-        <form class="say" id="say-form" autocomplete="off">
-          <span class="ptt" id="ptt" title="Push-to-talk"><span class="dot" aria-hidden="true"></span><span id="ptt-text">PTT</span></span>
-          <label class="say-field">
-            <span class="visually-hidden">Transmission</span>
-            <input name="text" id="say-input" placeholder="Hold push-to-talk, or type here">
-          </label>
-          <button type="submit" class="primary">Send</button>
-          <button type="button" class="secondary quiet" id="stop-button">End flight</button>
-        </form>
+        <!-- The flight's surroundings: the map in small (a click opens it in full), what ATC gave for the taxi -->
+        <aside class="flight-side" id="flight-side" aria-label="Map and taxi brief">
+          <div class="mini-map" id="mini-map" role="button" tabindex="0" title="Open the map">
+            <div class="view map" id="map" hidden tabindex="0" data-chart="paper">
+              <canvas id="map-canvas" aria-label="Chart: your aircraft, the route, airports, taxiways, control zones, Center sectors and traffic. Drag or use the arrow keys to move, the wheel or + and − to zoom"></canvas>
+              <div class="map-band" id="map-band" hidden aria-label="Frequencies near the middle of the map"></div>
+              <div class="map-zoom">
+                <button type="button" class="icon-button" id="zoom-in" aria-label="Zoom in">+</button>
+                <button type="button" class="icon-button" id="zoom-out" aria-label="Zoom out">−</button>
+              </div>
+              <div class="map-card" id="map-card" hidden aria-live="polite">
+                <div class="map-card-head"><strong id="card-callsign"></strong>
+                  <button type="button" class="icon-button" id="card-close" aria-label="Close">×</button></div>
+                <div class="map-card-sub" id="card-type"></div>
+                <dl>
+                  <dt>Level</dt><dd id="card-alt"></dd>
+                  <dt>GS</dt><dd id="card-gs"></dd>
+                  <dt>HDG</dt><dd id="card-hdg"></dd>
+                </dl>
+              </div>
+              <div class="map-tools">
+                <button type="button" class="chip" id="map-follow" hidden title="Back to your aircraft; the map then moves with it">Follow</button>
+                <button type="button" class="chip layer" data-layer="land" aria-pressed="true" title="Land, sea and borders (Natural Earth)">Land</button>
+                <button type="button" class="chip layer" data-layer="sectors" aria-pressed="true" title="Control zones and Center sectors">Sectors</button>
+                <button type="button" class="chip layer" data-layer="traffic" aria-pressed="true" title="Other aircraft; click one for its details">Traffic</button>
+                <button type="button" class="chip" id="map-theme" aria-pressed="false" title="The chart in white (day) or dark (night)">Night</button>
+              </div>
+            </div>
+          </div>
+          <dl class="taxi-brief" id="taxi-brief">
+            <div id="br-stand-row"><dt>Stand</dt><dd id="br-stand"></dd></div>
+            <div id="br-hold-row"><dt>Holding point</dt><dd id="br-hold"></dd></div>
+            <div id="br-route-row"><dt>Route</dt><dd id="br-route"></dd></div>
+          </dl>
+        </aside>
       </main>
 
       <!-- Settings: sections as tabs on top, one at a time -->
@@ -310,6 +306,26 @@
         </div>
       </main>
     </div>
+
+    <!-- The console across the foot: the call that is due (the one bright thing), then speak or type -->
+    <footer class="console" id="console" hidden>
+      <button type="button" class="next-call" id="next" hidden title="Put it in the text box">
+        <span class="key" id="next-title">Say</span>
+        <span class="next-text" id="next-text"></span>
+        <span class="ptt-hint" id="ptt-hint" hidden>Hold <b id="ptt-key"></b></span>
+        <span class="use">Use</span>
+      </button>
+      <!-- Speak or type -->
+      <form class="say" id="say-form" autocomplete="off">
+        <span class="ptt" id="ptt" title="Push-to-talk"><span class="dot" aria-hidden="true"></span><span id="ptt-text">PTT</span></span>
+        <label class="say-field">
+          <span class="visually-hidden">Transmission</span>
+          <input name="text" id="say-input" placeholder="Hold push-to-talk, or type here">
+        </label>
+        <button type="submit" class="primary">Send</button>
+        <button type="button" class="secondary quiet" id="stop-button">End flight</button>
+      </form>
+    </footer>
   </div>
 
   <script src="/static/app.js"></script>

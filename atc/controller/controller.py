@@ -265,7 +265,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
     def status(self) -> dict:
         """What the pilot needs at a glance, for the app window. Only reads state; safe from another thread."""
         from atc.controller.mapdata import moving  # these read the controller, so imported here
-        from atc.controller.panel import airport_panel, flight_line, next_station
+        from atc.controller.panel import airport_panel, flight_line, next_station, taxi_brief
         from atc.controller.suggest import suggestion, written_callsign
 
         state = self.state
@@ -293,6 +293,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
             "airport": airport_panel(self),
             "next": next_station(self),
             "flight": flight_line(self),
+            "brief": taxi_brief(self),  # under the small map: stand, holding point, taxiways (O6)
             "copilot": self.copilot_on,  # the co-pilot has the radio (C2)
         }
 

@@ -1516,9 +1516,13 @@ O6. **New design after the user's sketch "MSFS ATC, neues Design"** (2026-11-26,
     22 px with the station and the next frequency in magenta, four cells cleared/squawk/QNH/runway, the last call
     under its station's name, the say line edged in magenta; held PTT turns it "Transmitting" (raised, ink edge,
     "…" in grey); a warning edges the call orange for 30 s like the app's banner. A "–" button makes it compact
-    (340×136: frequency and say line), remembered in overlay.json. **3** the window in three
-    columns: radio left, the talk in the middle, a small map with the briefing on the right (the big map stays a
-    view), phases as a bar on top, the say bar always at the bottom. Later, apart: live words that settle
+    (340×136: frequency and say line), remembered in overlay.json. **3 ✅ the window in three
+    columns:** radio left (COM 1 big, next in magenta, ATIS with its letter, then cleared/runway/SID/squawk/QNH/wind
+    and the field's frequencies), the talk in the middle (who and time in a 104 px column, pilot lines in Mono grey,
+    the live line last), a small night map with the taxi brief (stand, holding point, route; `brief` in the status)
+    on the right; a click on it opens the big map as a view. The phases are a bar on top (Clearance .. Taxi in, the
+    one now edged magenta); the say bar with its "Hold <PTT key>" hint and the input are always at the bottom.
+    Below 1000 px the right column goes, below 760 px everything stacks. Later, apart: live words that settle
     (LocalAgreement) instead of rewriting the whole sentence.
 
 ### Later versions (agreed, in rough order)
