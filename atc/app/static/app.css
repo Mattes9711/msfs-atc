@@ -156,7 +156,9 @@ input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; margin:
 
 /* --- flight: the talk in the middle, the small map and the taxi brief on the right ------------------------------ */
 
-#flight:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); }
+/* The small map grows with the window (the user's wish, 2026-11-26): a third of it, 320 to 560 px */
+#flight:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 34vw, 560px);
+                        grid-template-rows: minmax(0, 1fr); }
 #flight.big-map { grid-template-columns: minmax(0, 1fr); }
 .talk { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .flight-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line-strong); }
