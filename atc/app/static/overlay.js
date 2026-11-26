@@ -3,8 +3,12 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+const WARNING = /stop immediately|go around|runway incursion/i;  // as in app.js
+const WARN_FOR = 30;  // s: a warning edges the last call in orange this long, as the banner in the app
 let suggestion = "—";
 let hearing = false;
+let warnedAt = 0;
+let compactClicked = 0;  // ms: until the app has it, the status a moment later may still say the old one
 
 function freq(khz) {
   return khz ? (khz / 1000).toFixed(3) : "---.---";
@@ -34,6 +38,9 @@ function showStatus(s) {
   text("cleared", s.cleared || "-");
   text("squawk", s.squawk || "----");
   text("qnh", (s.airport && s.airport.qnh) ? String(s.airport.qnh) : "----");
+  text("runway", s.runway || "--");
+  if (Date.now() - compactClicked > 2000) showCompact(Boolean(s.overlay_compact));
+  $("ov").classList.toggle("warn", Date.now() / 1000 - warnedAt < WARN_FOR);
   suggestion = s.suggestion ? s.suggestion.text : "—";
   if (!hearing) text("say", suggestion);
 }
@@ -46,11 +53,28 @@ async function pollStatus() {
 }
 
 function showLive(live) {
+  // speaking: push-to-talk held; transcribing: let go, the words are being heard once more for ATC
   hearing = live.state !== "idle";
+  const speaking = live.state === "speaking";
   $("say-row").classList.toggle("hearing", hearing);
-  text("say-key", hearing ? "Heard" : "Say");
-  const waiting = live.state === "speaking" ? "Listening …" : "Recognising …";  // no words yet
-  text("say", hearing ? (live.text ? live.text + (live.state === "speaking" ? " …" : "") : waiting) : suggestion);
+  $("say-key").classList.toggle("tx", speaking);
+  text("say-key", speaking ? "Transmitting" : hearing ? "Recognising" : "Say");
+  if (!hearing) return text("say", suggestion);
+  // Until the words settle (later: LocalAgreement) only the "still listening" mark is tentative, in grey
+  const tail = live.text ? (speaking ? " …" : "") : (speaking ? "Listening …" : "…");
+  const tent = document.createElement("span");
+  tent.className = "tent";
+  tent.textContent = tail;
+  $("say").replaceChildren(live.text || "", tent);
+}
+
+function showCompact(compact) {
+  $("ov").classList.toggle("compact", compact);
+  $("compact").setAttribute("aria-pressed", String(compact));
+  $("compact").textContent = compact ? "+" : "–";
+  $("compact").title = compact ? "Show more: the values and the last call from ATC"
+    : "Show less: only the frequency and what to say";
+  $("compact").setAttribute("aria-label", compact ? "Show more" : "Show less");
 }
 
 async function followLive() {
@@ -71,14 +95,36 @@ async function followEvents() {
   const stream = new EventSource("/api/events?from=" + (state.session_from || 0));
   stream.onmessage = (message) => {
     const e = JSON.parse(message.data);
-    if (e.kind === "system" && e.text.startsWith("session started")) text("atc", "—");
-    if (e.kind === "atc") text("atc", e.text);
+    if (e.kind === "system" && e.text.startsWith("session started")) {
+      text("atc", "—");
+      text("atc-key", "Last from ATC");
+      warnedAt = 0;
+    }
+    if (e.kind === "atc") {
+      const warning = WARNING.test(e.text);
+      if (warning) warnedAt = e.time || Date.now() / 1000;
+      text("atc", e.text);
+      text("atc-key", (e.station || "ATC") + (warning ? ", warning" : ""));
+      $("ov").classList.toggle("warn", warning && Date.now() / 1000 - warnedAt < WARN_FOR);
+    }
   };
 }
 
-$("close").addEventListener("mousedown", (e) => e.stopPropagation());  // a click, not a drag of the window
-$("close").addEventListener("click", () => fetch("/api/overlay", {
-  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visible: false }) }));
+function setOverlay(change) {
+  return fetch("/api/overlay", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(change) });
+}
+
+for (const id of ["close", "compact"]) {
+  $(id).addEventListener("mousedown", (e) => e.stopPropagation());  // a click, not a drag of the window
+}
+$("close").addEventListener("click", () => setOverlay({ visible: false }));
+$("compact").addEventListener("click", () => {
+  const compact = !$("ov").classList.contains("compact");
+  compactClicked = Date.now();
+  showCompact(compact);  // at once; the window takes its new height from the app
+  setOverlay({ compact });
+});
 
 pollStatus();
 followLive();

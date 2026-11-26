@@ -1512,8 +1512,11 @@ O6. **New design after the user's sketch "MSFS ATC, neues Design"** (2026-11-26,
     steps, each shown to the user. **1 ✅ colours and type:** slate with a little blue (`#0b0e12`..`#191e25`), one
     signal colour, the FMS magenta `#e070d8` of the active leg, for "your turn" where amber was; orange `#f0a04b`
     for warnings where red was; labels `#86919f`, 4.5:1 on every surface. Fonts Atkinson Hyperlegible Next and Mono
-    (Braille Institute, SIL OFL 1.1, variable, 170 KB) replace B612. **2** the overlay as sketched (COM large with
-    the next frequency, four cells cleared/squawk/QNH/runway, last call, the say line). **3** the window in three
+    (Braille Institute, SIL OFL 1.1, variable, 170 KB) replace B612. **2 ✅ the overlay as sketched**, 340×256: COM
+    22 px with the station and the next frequency in magenta, four cells cleared/squawk/QNH/runway, the last call
+    under its station's name, the say line edged in magenta; held PTT turns it "Transmitting" (raised, ink edge,
+    "…" in grey); a warning edges the call orange for 30 s like the app's banner. A "–" button makes it compact
+    (340×136: frequency and say line), remembered in overlay.json. **3** the window in three
     columns: radio left, the talk in the middle, a small map with the briefing on the right (the big map stays a
     view), phases as a bar on top, the say bar always at the bottom. Later, apart: live words that settle
     (LocalAgreement) instead of rewriting the whole sentence.

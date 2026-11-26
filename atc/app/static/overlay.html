@@ -8,24 +8,28 @@
 </head>
 <body>
 <main class="ov pywebview-drag-region" id="ov">
-  <header class="radio">
-    <span class="com num" id="com">---.---</span>
-    <span class="tuned" id="tuned"></span>
-    <span class="next num" id="next" hidden></span>
-    <button type="button" class="close" id="close" title="Hide the overlay (the Overlay chip in the app brings it back)" aria-label="Hide the overlay">×</button>
+  <header class="ov-top">
+    <span class="ov-com num" id="com">---.---</span>
+    <span class="ov-stn" id="tuned"></span>
+    <span class="ov-next num" id="next" hidden></span>
+    <span class="tools">
+      <button type="button" class="tool" id="compact" title="Show less: only the frequency and what to say" aria-label="Show less" aria-pressed="false">–</button>
+      <button type="button" class="tool" id="close" title="Hide the overlay (the Overlay chip in the app brings it back)" aria-label="Hide the overlay">×</button>
+    </span>
   </header>
-  <section class="row">
-    <span class="key">Last from ATC</span>
-    <p class="atc" id="atc">—</p>
-  </section>
-  <dl class="grid">
-    <div><dt class="key">Cleared</dt><dd class="num live" id="cleared">-</dd></div>
-    <div><dt class="key">Squawk</dt><dd class="num live" id="squawk">----</dd></div>
-    <div><dt class="key">QNH</dt><dd class="num" id="qnh">----</dd></div>
+  <dl class="ov-cells">
+    <div><dt class="key">Cleared</dt><dd class="v" id="cleared">-</dd></div>
+    <div><dt class="key">Squawk</dt><dd class="v" id="squawk">----</dd></div>
+    <div><dt class="key">QNH</dt><dd class="v" id="qnh">----</dd></div>
+    <div><dt class="key">Runway</dt><dd class="v" id="runway">--</dd></div>
   </dl>
-  <section class="row say" id="say-row">
+  <section class="ov-atc">
+    <span class="key" id="atc-key">Last from ATC</span>
+    <p id="atc">—</p>
+  </section>
+  <section class="ov-say" id="say-row">
     <span class="key" id="say-key">Say</span>
-    <p class="say-text" id="say">—</p>
+    <p id="say">—</p>
   </section>
 </main>
 <script src="/static/overlay.js"></script>

@@ -11,7 +11,7 @@
 - GET  /api/map/airport?ident=     one airport in full, for its taxi chart
 - GET  /api/live?v=N     the words while push-to-talk is held: waits until they differ from version N (long poll)
 - GET  /overlay          the small window over the sim (static/overlay.html)
-- POST /api/overlay      show or hide it ({"visible": bool}), in the app window only
+- POST /api/overlay      show or hide it ({"visible": bool}), compact or not ({"compact": bool}); app window only
 
 Only 127.0.0.1 is served. POSTs must be JSON from our own page (Origin check), so another website open in the
 browser can't send transmissions to it.
@@ -252,18 +252,23 @@ class App:
             return None
         return {**self.session.controller.status(), "ptt": self.ptt_state,
                 "ptt_key": binding_name(self.config.whisper.ptt_key),
-                "overlay": None if self.overlay is None else self.overlay.wanted}
+                "overlay": None if self.overlay is None else self.overlay.wanted,
+                "overlay_compact": self.overlay is not None and self.overlay.compact}
 
-    def set_overlay(self, visible: bool) -> dict:
-        """The overlay's × and the Overlay chip: shown during a flight or not, remembered for the next one."""
+    def set_overlay(self, visible: bool | None = None, compact: bool | None = None) -> dict:
+        """The overlay's ×, its compact button and the Overlay chip: shown during a flight or not, all of it or only
+        the frequency and what to say; remembered for the next one."""
         if self.overlay is None:
             raise SetupError("the overlay is only there in the app window")
-        self.overlay.wanted = visible
-        if visible and self.running:
-            self.overlay.show()
-        else:
-            self.overlay.hide()
-        return {"visible": visible}
+        if compact is not None:
+            self.overlay.compact = compact
+        if visible is not None:
+            self.overlay.wanted = visible
+            if visible and self.running:
+                self.overlay.show()
+            else:
+                self.overlay.hide()
+        return {"visible": self.overlay.wanted, "compact": self.overlay.compact}
 
     def phrases(self) -> list[dict]:
         """The phrase book: with the running flight's stations and values, or the catalogue's examples."""
@@ -554,7 +559,8 @@ def make_handler(app: App, heartbeat_s: float = HEARTBEAT_S):
                 if path == "/api/ptt/capture":
                     return self._json(app.capture_ptt())
                 if path == "/api/overlay":
-                    return self._json(app.set_overlay(bool(body.get("visible"))))
+                    return self._json(app.set_overlay(
+                        *(bool(body[k]) if k in body else None for k in ("visible", "compact"))))
                 if path == "/api/settings":
                     values = body.get("values")
                     if not isinstance(values, dict):

@@ -4,7 +4,7 @@ import threading
 import time
 from types import SimpleNamespace
 
-from atc.app.overlay import SIZE, Overlay
+from atc.app.overlay import COMPACT_SIZE, SIZE, Overlay
 from atc.app.server import LiveText
 from tests.test_app import PLAN, get, post, server  # noqa: F401 (server: the fixture)
 
@@ -71,9 +71,9 @@ def test_overlay_shown_during_a_flight_and_remembered(server, tmp_path):
     assert o.window.shown == 1  # wanted: shown with the flight
     assert o.window.size == SIZE  # sized again once shown: pywebview's first size includes the frame it drops
     assert json.loads(get(base + "/api/status")[2])["overlay"] is True
-    assert post(base + "/api/overlay", {"visible": False}) == (200, {"visible": False})
+    assert post(base + "/api/overlay", {"visible": False}) == (200, {"visible": False, "compact": False})
     assert o.window.hidden == 1 and json.loads((tmp_path / "overlay.json").read_text()) == {
-        "visible": False, "x": 10, "y": 20}
+        "visible": False, "compact": False, "x": 10, "y": 20}
     assert post(base + "/api/overlay", {"visible": True})[0] == 200 and o.window.shown == 2
     post(base + "/api/stop", {})
     assert o.window.hidden == 2  # the flight is over: hidden, still wanted for the next one
@@ -92,7 +92,23 @@ def test_overlay_place_from_the_file_or_the_screen_corner(tmp_path):
     o = overlay(tmp_path)
     o.window.events.moved[0](300, 400)
     o.save()
-    assert json.loads(path.read_text()) == {"visible": True, "x": 300, "y": 400}
+    assert json.loads(path.read_text()) == {"visible": True, "compact": False, "x": 300, "y": 400}
+
+
+def test_compact_overlay_sized_and_remembered(server, tmp_path):
+    app, base = server
+    app.overlay = o = overlay(tmp_path)
+    assert post(base + "/api/start", PLAN)[0] == 200
+    assert json.loads(get(base + "/api/status")[2])["overlay_compact"] is False
+    assert post(base + "/api/overlay", {"compact": True}) == (200, {"visible": True, "compact": True})
+    assert o.window.size == COMPACT_SIZE and o.window.hidden == 0  # only smaller, not hidden
+    assert json.loads(get(base + "/api/status")[2])["overlay_compact"] is True
+    post(base + "/api/stop", {})
+    again = Overlay.load(tmp_path / "overlay.json", [])
+    assert again.compact is True and again.size == COMPACT_SIZE
+    again.attach(FakeWindow())
+    again.show()
+    assert again.window.size == COMPACT_SIZE  # the next flight starts compact
 
 
 def test_the_live_words_only_with_the_setting(server, monkeypatch):

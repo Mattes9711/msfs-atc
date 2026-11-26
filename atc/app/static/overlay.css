@@ -1,6 +1,8 @@
-/* The overlay over the sim (atc/app/overlay.py): the app's flight-strip console (app.css) in a small fixed window.
-   Your frequency in full ink, ruled cells for cleared, squawk and QNH; magenta only for your turn: the next frequency
-   and what to say. While push-to-talk is held the say box shows what is heard, framed in magenta.
+/* The overlay over the sim (atc/app/overlay.py), after the user's sketch of 2026-11-26: the glass cockpit at night.
+   Your frequency the largest thing, the next one in FMS magenta beside it; four ruled cells (cleared, squawk, QNH,
+   runway); the last call from ATC under its station; at the bottom what to say, edged in magenta, the one colour
+   for "your turn". While push-to-talk is held that line shows what is heard, edged in ink. A warning from ATC
+   (stop, go around) edges the call in orange. Compact keeps only the frequency and what to say.
    No bold, colour transitions only, after unslop by Damir Sokolovsky (@heydamir), https://github.com/heydamir/unslop,
    CC BY 4.0. Fonts: Atkinson Hyperlegible Next and Mono (SIL OFL 1.1, fonts/OFL-AtkinsonHyperlegible*.txt). */
 
@@ -10,6 +12,7 @@
 :root {
   color-scheme: dark;
   --console: #12161c;
+  --raise: #191e25;
   --line: rgba(226, 232, 240, 0.08);
   --line-strong: rgba(226, 232, 240, 0.14);
   --ink: #e6eaef;
@@ -17,41 +20,55 @@
   --ink-3: #86919f;
   --fms: #e070d8;
   --fms-bg: #271f2f;
+  --warn: #f0a04b;
+  --warn-bg: #2a2219;
   --font: "Atkinson Hyperlegible Next", "Segoe UI", sans-serif;
   --mono: "Atkinson Hyperlegible Mono", "Cascadia Mono", Consolas, monospace;
-  --radius: 10px;
+  --radius: 12px;
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
-body { background: var(--console); color: var(--ink); font: 400 13px/18px var(--font); user-select: none; cursor: move; }
+body { background: var(--console); color: var(--ink); font: 400 13px/20px var(--font); user-select: none; cursor: move; }
 [hidden] { display: none !important; }
 p, dl, dd { margin: 0; }
-.num { font-family: var(--mono); }
+.num, .v { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .sep { margin: 0 -0.26em 0 -0.06em; }
-.live { color: var(--ink); }
-.key { color: var(--ink-3); font-size: 11px; line-height: 16px; }
+.key { color: var(--ink-3); font-size: 11px; line-height: 16px; transition: color 120ms; }
 
 .ov { height: 100%; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--radius); overflow: hidden; }
 
-.radio { display: flex; align-items: baseline; gap: 10px; min-width: 0; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--line); }
-.com { color: var(--ink); font-size: 20px; line-height: 26px; }
-.tuned { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
-.next { color: var(--fms); white-space: nowrap; }
-.close { align-self: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px;
-         background: none; color: var(--ink-3); font: 400 16px/24px var(--font); cursor: pointer;
-         transition: background-color 120ms, color 120ms; }
-.close:hover { background: var(--line-strong); color: var(--ink); }
+.ov-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 8px 6px 6px 12px; }
+.ov-com { color: var(--ink); font-size: 22px; line-height: 28px; }
+.ov-stn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+.ov-next { color: var(--fms); white-space: nowrap; }
+.tools { align-self: center; display: flex; }
+.tool { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px;
+        background: none; color: var(--ink-3); font: 400 16px/24px var(--font); cursor: pointer;
+        transition: background-color 120ms, color 120ms; }
+.tool:hover { background: var(--line-strong); color: var(--ink); }
+.tool:focus-visible { outline: 2px solid var(--fms); outline-offset: -2px; }
 
-.row { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; }
-.atc { color: var(--ink); max-height: 36px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ov-cells { display: grid; grid-template-columns: 1.3fr 1fr 1fr 0.8fr; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.ov-cells > div { padding: 5px 12px; min-width: 0; display: flex; flex-direction: column; }
+.ov-cells > div + div { border-left: 1px solid var(--line); }
+.ov-cells .v { color: var(--ink); font-size: 15px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.grid > div { padding: 6px 12px; min-width: 0; }
-.grid > div + div { border-left: 1px solid var(--line); }
-.grid dd { font-size: 15px; line-height: 20px; }
+.ov-atc { display: flex; flex-direction: column; gap: 2px; padding: 6px 12px; transition: background-color 120ms; }
+.ov-atc p { color: var(--ink); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
-.say { flex: 1; min-height: 0; background: var(--fms-bg); box-shadow: inset 3px 0 var(--fms); transition: background-color 120ms; }
-.say .key { color: var(--fms); }
-.say-text { color: var(--ink); font-family: var(--mono); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-.say.hearing { background: transparent; box-shadow: inset 0 0 0 1px var(--fms); border-radius: 0 0 var(--radius) var(--radius); }
+.ov-say { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 12px 8px;
+          background: var(--fms-bg); box-shadow: inset 2px 0 var(--fms); transition: background-color 120ms; }
+.ov-say .key { color: var(--fms); }
+.ov-say p { color: var(--ink); font-family: var(--mono); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.ov-say.hearing { background: var(--raise); box-shadow: inset 2px 0 var(--ink); }
+.ov-say.hearing .key { color: var(--ink); }
+.tx { display: inline-flex; align-items: center; gap: 6px; }
+.tx::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+.tent { color: var(--ink-3); }
+
+.ov.compact .ov-cells, .ov.compact .ov-atc { display: none; }
+.ov.warn .ov-atc { background: var(--warn-bg); box-shadow: inset 2px 0 var(--warn); }
+.ov.warn .ov-atc .key { color: var(--warn); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
