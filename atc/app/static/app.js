@@ -58,6 +58,7 @@ function show(state) {
     screenBeforeSettings = running ? "flight" : "setup";  // shown when the settings are closed
   }
   const p = state.plan;
+  if (state.ui) applyTheme(state.ui.theme);
   document.body.classList.toggle("running", running);
   for (const id of ["phases", "values", "field"]) $(id).hidden = !running;
   if (!running) {
@@ -365,7 +366,7 @@ function placeMap(big) {  // one map, moved between the middle and the small fra
   (big ? $("talk") : $("mini-map")).append(map);
   map.hidden = false;
   map.tabIndex = big ? 0 : -1;  // small, the frame is what takes the focus and the click
-  map.dataset.chart = big ? chartTheme : "night";  // small it sits in the dark console
+  map.dataset.chart = big ? chartTheme : smallChart();  // small it is in the window's own light or dark
   $("flight").classList.toggle("big-map", big);
   $("flight-side").hidden = big;
   if (!big) { follow = true; picked = null; }
@@ -1086,6 +1087,24 @@ for (const chip of document.querySelectorAll(".map-tools .layer")) {  // the lay
   });
 }
 setChartTheme(chartTheme);
+
+// Light or dark (O7): the setting, "system" following Windows. Remembered here, so the next start (index.html's
+// first script) paints in the right one before the server has answered.
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+let themeSetting = "system";
+try { themeSetting = localStorage.getItem("theme") || "system"; } catch (error) { /* system */ }
+
+function smallChart() { return document.documentElement.dataset.theme === "dark" ? "night" : "paper"; }
+
+function applyTheme(setting) {
+  if (setting) themeSetting = setting;
+  const dark = themeSetting === "dark" || (themeSetting !== "light" && darkScheme.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  if (!bigMap && $("map").dataset.chart !== smallChart()) { $("map").dataset.chart = smallChart(); drawMap(); }
+  try { localStorage.setItem("theme", themeSetting); } catch (error) { /* only for this start */ }
+}
+darkScheme.addEventListener("change", () => applyTheme());
+applyTheme();
 placeMap(false);
 $("map-canvas").addEventListener("wheel", (event) => {
   event.preventDefault();
@@ -1455,7 +1474,8 @@ async function saveSettings() {
   $("settings-status").className = "soft";
   try {
     fillSettings(await api("/api/settings", { values }));
-    text("settings-status", "Saved. Used from the next flight; the sound mixer at once.");
+    applyTheme(values["ui.theme"]);
+    text("settings-status", "Saved. Used from the next flight; the sound mixer and the look at once.");
   } catch (error) {
     $("settings-status").className = "error";
     text("settings-status", error.message);

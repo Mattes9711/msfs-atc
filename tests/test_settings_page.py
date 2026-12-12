@@ -36,6 +36,7 @@ def test_only_changed_settings_are_written(tmp_path):
     ({"tts.rate": "900"}, "tts.rate: between 80 and 300"),
     ({"whisper.ptt_key": "f13"}, "whisper.ptt_key: press the key or button again"),
     ({"traffic.chatter": "yes"}, "traffic.chatter: on or off"),
+    ({"ui.theme": "pink"}, "ui.theme: one of system, light, dark"),
     ({"whisper.model": "large"}, "unknown setting"),
 ])
 def test_wrong_values_are_named(values, message):
@@ -54,3 +55,12 @@ def test_the_settings_api(server, tmp_path):  # noqa: F811
     assert app.config.tts.engine == "sapi" and app.tts_loaded is False  # the voice is loaded again next flight
     assert load_config(app.settings_path).traffic.chatter is False
     assert post(base + "/api/settings", {"values": {"tts.rate": "x"}}) == (400, {"error": "tts.rate: a whole number"})
+
+
+def test_the_theme_reaches_the_window(server, tmp_path):  # noqa: F811
+    app, base = server
+    app.settings_path = tmp_path / "settings.toml"
+    assert json.loads(get(base + "/api/state")[2])["ui"] == {"theme": "system"}  # as Windows is set
+    assert post(base + "/api/settings", {"values": {"ui.theme": "dark"}})[0] == 200
+    assert json.loads(get(base + "/api/state")[2])["ui"] == {"theme": "dark"}
+    assert "[ui]" in app.settings_path.read_text(encoding="utf-8") and load_config(app.settings_path).ui.theme == "dark"

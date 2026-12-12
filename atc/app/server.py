@@ -239,6 +239,7 @@ class App:
         return {
             "state": "running" if self.running else ("ended" if s else "setup"),
             "config": {"simbrief_username": self.config.simbrief_username},
+            "ui": self.ui(),
             "banner": s.banner() if s and self.running else [],
             "plan": None if s is None else {
                 "callsign": s.plan.callsign, "departure": s.plan.departure, "destination": s.plan.destination,
@@ -254,7 +255,11 @@ class App:
         return {**self.session.controller.status(), "ptt": self.ptt_state,
                 "ptt_key": binding_name(self.config.whisper.ptt_key),
                 "overlay": None if self.overlay is None else self.overlay.wanted,
-                "overlay_compact": self.overlay is not None and self.overlay.compact}
+                "overlay_compact": self.overlay is not None and self.overlay.compact, "ui": self.ui()}
+
+    def ui(self) -> dict:
+        """How the window and the overlay look (O7): the theme, "system" following Windows."""
+        return {"theme": self.config.ui.theme}
 
     def set_overlay(self, visible: bool | None = None, compact: bool | None = None) -> dict:
         """The overlay's ×, its compact button and the Overlay chip: shown during a flight or not, all of it or only

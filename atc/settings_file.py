@@ -11,7 +11,8 @@ from pathlib import Path
 from atc.audio.ptt import parse as parse_binding
 from atc.config import Config, ConfigError
 
-TTS_ENGINES = ("piper", "sapi")  # same as atc/audio/setup.py (not imported: that would load the audio stack)
+TTS_ENGINES = ("piper", "sapi")
+THEMES = ("system", "light", "dark")  # same as atc/audio/setup.py (not imported: that would load the audio stack)
 
 # "section.key" → (kind, extra). Kinds: text, path, bool, choice (extra = the choices), int (extra = (min, max)),
 # all but bool may be empty = the default.
@@ -34,6 +35,7 @@ EDITABLE = {
     "traffic.start_livetraffic": ("bool", None),
     "traffic.livetraffic_exe": ("path", None),
     "atc.strict_readback": ("bool", None),
+    "ui.theme": ("choice", THEMES),
     "mixer.master": ("int", (0, 100)),
     "mixer.atc": ("int", (0, 100)),
     "mixer.traffic": ("int", (0, 100)),

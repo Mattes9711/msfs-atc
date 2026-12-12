@@ -6,6 +6,8 @@
   <title>MSFS ATC</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css">
+  <!-- Light or dark before the first paint (O7); app.js keeps it in step with the setting and with Windows -->
+  <script>try { const t = localStorage.getItem("theme") || "system"; document.documentElement.dataset.theme = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"; } catch (e) { /* light */ }</script>
 </head>
 <body>
   <div class="app">
@@ -20,9 +22,11 @@
       </span>
     </header>
 
-    <!-- The radio column: COM 1 first and largest, the next station, the ATIS; the values ATC gave; the field's
-         frequencies; the views at its foot -->
+    <!-- The radio column, in groups: COM 1 first and largest, the next station, the ATIS; the values ATC gave; the
+         field's frequencies; the views at its foot -->
     <aside class="stack" aria-label="Radio">
+      <section class="grp">
+      <h2 class="gh">Radio</h2>
       <div class="radio on">
         <span class="key">COM 1 · <span id="st-tuned">No flight</span></span>
         <span class="f num" id="st-com">---.---</span>
@@ -35,7 +39,10 @@
         <span class="key">ATIS · <span id="st-atis"></span></span>
         <span class="f num" id="st-atis-khz">---.---</span>
       </div>
-      <dl class="values" id="values" hidden>
+      </section>
+      <section class="grp" id="values" hidden>
+      <h2 class="gh">Clearance</h2>
+      <dl class="values">
         <dt>Cleared</dt><dd id="st-cleared">-</dd>
         <dt>Runway</dt><dd id="st-runway">--</dd>
         <dt>SID / STAR</dt><dd id="st-sid">-</dd>
@@ -43,26 +50,23 @@
         <dt>QNH</dt><dd id="st-qnh">----</dd>
         <dt>Wind</dt><dd id="st-wind">---</dd>
       </dl>
-      <section class="field-freqs" id="field" aria-label="Airport" hidden>
-        <div class="field-head"><span class="icao num" id="ap-ident">----</span><span class="field-name" id="ap-name"></span></div>
+      </section>
+      <section class="grp" id="field" aria-label="Airport" hidden>
+        <h2 class="gh field-head"><span class="icao num" id="ap-ident">----</span><span class="field-name" id="ap-name"></span></h2>
         <div class="freqs" id="ap-freqs"></div>
       </section>
 
       <nav class="views" aria-label="Views">
         <button type="button" class="view-button" id="tab-atc" aria-selected="true" aria-controls="view-atc" title="Flight">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"></path><rect x="3" y="14" width="4" height="6" rx="1"></rect><rect x="17" y="14" width="4" height="6" rx="1"></rect></svg>
           <span>Flight</span>
         </button>
         <button type="button" class="view-button" id="tab-map" aria-selected="false" aria-controls="map" title="Map">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14M15 6v14"></path></svg>
           <span>Map</span>
         </button>
         <button type="button" class="view-button" id="tab-phrases" aria-selected="false" aria-controls="phrases" title="Phrases">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h11a3 3 0 0 1 3 3v11H7a3 3 0 0 1-3-3V5z"></path><path d="M8 9h6M8 13h6"></path></svg>
           <span>Phrases</span>
         </button>
         <button type="button" class="view-button" id="settings-button" aria-selected="false" aria-controls="settings" title="Settings">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>
           <span>Settings</span>
         </button>
       </nav>
@@ -138,7 +142,10 @@
             <!-- Only for a warning: stop, go around -->
             <div class="banner" id="banner" role="alert" hidden><span class="banner-title" id="banner-title"></span><span class="banner-text" id="banner-text"></span></div>
 
-            <ol class="log" id="log" aria-label="Radio log"></ol>
+            <section class="grp log-grp">
+              <h2 class="gh">Radio log</h2>
+              <ol class="log" id="log" aria-label="Radio log"></ol>
+            </section>
 
 
             <div class="calls" aria-label="Calls">
@@ -160,6 +167,8 @@
 
         <!-- The flight's surroundings: the map in small (a click opens it in full), what ATC gave for the taxi -->
         <aside class="flight-side" id="flight-side" aria-label="Map and taxi brief">
+          <section class="grp map-grp">
+          <h2 class="gh">Map</h2>
           <div class="mini-map" id="mini-map" role="button" tabindex="0" title="Open the map">
             <div class="view map" id="map" hidden tabindex="0" data-chart="paper">
               <canvas id="map-canvas" aria-label="Chart: your aircraft, the route, airports, taxiways, control zones, Center sectors and traffic. Drag or use the arrow keys to move, the wheel or + and − to zoom"></canvas>
@@ -187,11 +196,15 @@
               </div>
             </div>
           </div>
+          </section>
+          <section class="grp brief-grp">
+          <h2 class="gh">Taxi</h2>
           <dl class="taxi-brief" id="taxi-brief">
             <div id="br-stand-row"><dt>Stand</dt><dd id="br-stand"></dd></div>
             <div id="br-hold-row"><dt>Holding point</dt><dd id="br-hold"></dd></div>
             <div id="br-route-row"><dt>Route</dt><dd id="br-route"></dd></div>
           </dl>
+          </section>
         </aside>
       </main>
 
@@ -218,6 +231,14 @@
               <h2>General</h2>
               <label class="field"><span>SimBrief username</span><input name="simbrief_username" placeholder="to load your flight plan"></label>
               <p class="hint">Filled in on the New flight screen, so a SimBrief plan is one click.</p>
+              <h2>Look</h2>
+              <label class="field"><span>Light or dark</span>
+                <select name="ui.theme">
+                  <option value="system">As Windows is set</option>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                </select>
+              </label>
               <h2>Training</h2>
               <label class="check"><input type="checkbox" name="atc.strict_readback"> Strict readbacks: read back every instruction, the pushback and frequency changes too, before you switch or go on</label>
               <p class="hint">After 20 seconds without a readback ATC asks for it.</p>

@@ -73,6 +73,11 @@ class TtsConfig:
 
 
 @dataclass
+class UiConfig:
+    theme: str = "system"  # the window and the overlay: "system" (as Windows is set), "light" or "dark" (O7)
+
+
+@dataclass
 class Config:
     # JSON airports: written by `python -m atc.airport.export`. The ones in data/airports are test data from the
     # developer's Little Navmap database and must not be shipped (see BUILD.md, data licences).
@@ -97,6 +102,7 @@ class Config:
     gsx: GsxConfig = field(default_factory=GsxConfig)
     mixer: MixerConfig = field(default_factory=MixerConfig)
     atc: AtcConfig = field(default_factory=AtcConfig)
+    ui: UiConfig = field(default_factory=UiConfig)
 
 
 def load_config(path: Path | None = None) -> Config:
