@@ -78,7 +78,7 @@ def readback_part(item: rb.Item) -> str:
     if key == "direct":
         return f"direct {value}"
     if key == "speed_kt":
-        return f"speed {value} knots"
+        return f"speed {value} knots" + (" until 4 miles" if "until four miles" in phrase else "")
     if key == "squawk":
         return f"squawk {value}"
     if key == "frequency_khz":

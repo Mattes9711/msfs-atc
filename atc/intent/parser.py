@@ -185,8 +185,8 @@ def extract_items(tokens: list[str], t: str) -> dict:
 
     if (m := re.search(r"\bheading (\d{1,3})\b", t)) and 1 <= int(m[1]) <= 360:
         items["heading"] = int(m[1])
-    if m := re.search(r"\bspeed (\d{2,3})\b", t):
-        items["speed_kt"] = int(m[1])
+    if m := re.search(r"\bspeed (\d{2,3})\b", t) or re.search(r"\b(1\d\d|2\d\d) (?:knots|kts|kt)\b", t):
+        items["speed_kt"] = int(m[1])  # also "160 knots until 4 miles" (Milestone 12 D)
     if m := re.search(r"\bsquawk(?:ing)? (\d{4})\b", t):
         items["squawk"] = m[1]
     if m := re.search(r"\bqnh (\d{3,4})\b", t):

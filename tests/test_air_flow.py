@@ -55,15 +55,17 @@ def test_full_flight_to_the_gate(s, eddm):
         "Lufthansa four Alfa Bravo, contact Munich Approach one one eight decimal eight tree zero"]
     [approach] = s.say(MUNICH_APPROACH, "Munich Approach, Lufthansa 4AB, descending flight level 100")
     assert approach == ("Lufthansa four Alfa Bravo, Munich Approach, descend altitude four thousand fife hundred feet, "
-                        "QNH one zero one niner, speed two two zero knots, fly heading one niner zero, "
+                        "QNH one zero one niner, fly heading one niner zero, "  # at FL100 no speed yet (12 D)
                         f"vectors ILS approach runway {rwy}, fife tree track miles to touchdown")
-    assert confirmed(s.say(MUNICH_APPROACH, "descend 4500 feet, QNH 1019, speed 220 knots, heading 190, Lufthansa 4AB"))
+    assert confirmed(s.say(MUNICH_APPROACH, "descend 4500 feet, QNH 1019, heading 190, Lufthansa 4AB"))
     s.sim.on_final(eddm, eddm.runway_end(s.atc.arrival_runway), 10)  # practice mode's /final 10: on the centreline
     assert s.tick() == [f"Lufthansa four Alfa Bravo, cleared ILS approach runway {rwy}, speed one eight zero knots"]
     # Read back on a 10 nm final: inside 12 nm, so the handoff to Tower comes at once
     assert s.say(MUNICH_APPROACH, f"cleared ILS runway {s.atc.arrival_runway}, speed 180 knots, Lufthansa 4AB") \
         == ["(readback correct)", "Lufthansa four Alfa Bravo, readback correct",
-            "Lufthansa four Alfa Bravo, contact Munich Tower one one eight decimal seven zero fife"]
+            "Lufthansa four Alfa Bravo, speed one six zero knots until four miles final, contact Munich Tower one one "
+            "eight decimal seven zero fife"]  # 160 to 4 nm with the handoff (Milestone 12 D)
+    assert confirmed(s.say(MUNICH_APPROACH, "speed 160 knots until 4 miles, Munich Tower 118.705, Lufthansa 4AB"))
     assert s.say(MUNICH_TOWER, f"Munich Tower, Lufthansa 4AB, established ILS {s.atc.arrival_runway}") == [
         f"Lufthansa four Alfa Bravo, wind zero eight zero degrees eight knots, runway {rwy}, cleared to land"]
     assert confirmed(s.say(MUNICH_TOWER, f"cleared to land runway {s.atc.arrival_runway}, Lufthansa 4AB"))

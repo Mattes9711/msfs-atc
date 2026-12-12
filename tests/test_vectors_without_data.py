@@ -42,8 +42,9 @@ def test_far_beside_in_front_the_base_point_first_not_45_degrees(eddh, eddm):
     assert s.tick(now=100) == []
     at(s, eddm, 12.5, 5.5, track)  # at the base point: base at right angles
     base_heading = magnetic(eddm, end.heading_true + 90)
-    assert s.tick(now=200) == [f"{CS}, turn right heading " + spoken_heading(base_heading)]
-    assert confirmed(s.say(MUNICH_APPROACH, f"right heading {base_heading:03d}, Lufthansa 4AB"))
+    assert s.tick(now=200) == [f"{CS}, turn right heading " + spoken_heading(base_heading) +
+                               ", reduce speed one eight zero knots"]
+    assert confirmed(s.say(MUNICH_APPROACH, f"right heading {base_heading:03d}, speed 180 knots, Lufthansa 4AB"))
     at(s, eddm, 12, 2, end.heading_true + 90)
     [cleared] = s.tick(now=260)
     assert "heading" in cleared and "cleared ILS approach runway" in cleared  # 30 degrees on, 8 nm out
@@ -58,11 +59,14 @@ def test_the_plans_star_is_followed_to_its_last_fix_then_vectors(eddh, eddm):
     assert s.atc.vectoring is None and s.atc.transition_star
     assert confirmed(s.say(MUNICH_APPROACH, f"descend 4500 feet, QNH {qnh(s).value}, Lufthansa 4AB"))
     put(s, eddm, *between(LANDU, MIQ, 0.8), 90, 7000)
-    assert s.tick() == []  # still on the STAR: no heading
+    # still on the STAR: no heading; below FL100 220 knots (Milestone 12 D)
+    assert s.tick() == [f"{CS}, reduce speed two two zero knots"]
+    assert confirmed(s.say(MUNICH_APPROACH, "speed 220 knots, Lufthansa 4AB"))
+    assert s.tick() == []
     lat, lon = between(LANDU, MIQ, 1.05)  # MIQ passed, 14 nm beside the final abeam the threshold
     put(s, eddm, lat, lon, 90, 5000)
     [call] = s.tick()
-    assert call.startswith(f"{CS}, turn ") and call.endswith(", reduce speed two two zero knots, tree tree track miles to touchdown")
+    assert call.startswith(f"{CS}, turn ") and call.endswith(", tree tree track miles to touchdown")
     assert s.atc.vectoring is not None and s.atc.vector_leg == "downwind"
 
 

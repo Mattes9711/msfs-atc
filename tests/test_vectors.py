@@ -55,8 +55,8 @@ def test_downwind_base_and_intercept(eddh, eddm):
     at(s, eddm, vectors.BASE_ALONG_NM, vectors.DOWNWIND_NM, (end.heading_true + 180) % 360)
     [base] = s.tick(now=200)
     base_heading = magnetic(eddm, end.heading_true + 90)
-    assert base == f"{CS}, turn left heading {spoken_heading(base_heading)}"
-    assert confirmed(s.say(MUNICH_APPROACH, f"left heading {base_heading:03d}, Lufthansa 4AB"))
+    assert base == f"{CS}, turn left heading {spoken_heading(base_heading)}, reduce speed one eight zero knots"
+    assert confirmed(s.say(MUNICH_APPROACH, f"left heading {base_heading:03d}, speed 180 knots, Lufthansa 4AB"))
     # Close to the centreline: intercept heading and the ILS clearance
     at(s, eddm, vectors.BASE_ALONG_NM, 2, (end.heading_true + 90) % 360)
     [cleared] = s.tick(now=260)
@@ -89,7 +89,8 @@ def test_no_correction_just_before_the_base_turn(eddh, eddm):
     assert s.tick(now=100) == []
     at(s, eddm, vectors.BASE_ALONG_NM - vectors.BASE_TURN_LEAD_NM + 0.3, 6.5, outbound)
     [base] = s.tick(now=110)
-    assert base == f"{CS}, turn left heading {spoken_heading(magnetic(eddm, end.heading_true + 90))}"
+    assert base == (f"{CS}, turn left heading {spoken_heading(magnetic(eddm, end.heading_true + 90))}, reduce speed "
+                    "one eight zero knots")
 
 
 def test_a_downwind_close_to_the_centreline_gets_the_intercept_at_once(eddh, eddm):
@@ -117,7 +118,8 @@ def test_a_downwind_well_beside_the_centreline_still_turns_base(eddh, eddm):
     check_in(s, eddm)
     at(s, eddm, vectors.BASE_ALONG_NM, vectors.INTERCEPT_ACROSS_NM + vectors.BASE_LEG_MIN_NM + 0.2, outbound)
     [base] = s.tick(now=200)
-    assert base == f"{CS}, turn left heading {spoken_heading(magnetic(eddm, end.heading_true + 90))}"
+    assert base == (f"{CS}, turn left heading {spoken_heading(magnetic(eddm, end.heading_true + 90))}, reduce speed "
+                    "one eight zero knots")
 
 
 def test_far_out_in_front_straight_towards_the_final(eddh, eddm):

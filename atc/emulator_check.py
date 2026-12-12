@@ -148,7 +148,8 @@ def check(text: str) -> list[tuple[str, str]]:
         if m := re.search(r"contact ([A-Z][\w ]+?) ((?:(?:zero|one|two|tree|four|fife|six|seven|eight|niner) ?)+"
                           r"decimal(?: (?:zero|one|two|tree|four|fife|six|seven|eight|niner))+)", x):
             name, freq = m[1], frequency(m[2])
-            calls = [y for _, kk, y in log.radio[i + 1:] if kk == "copilot" and not y.startswith("contact ")]
+            # the readback has "contact …" in it, maybe after a speed ("speed 160 knots until 4 miles, contact …")
+            calls = [y for _, kk, y in log.radio[i + 1:] if kk == "copilot" and "contact " not in y]
             if calls and not calls[0].startswith(name):
                 hit("K5", f"'contact {name} {freq}', then '{calls[0][:70]}'")
             # "Hamburg Tower (VFR) 121.280 | Hamburg Tower 126.855": all entries of the name count

@@ -87,7 +87,8 @@ def test_established_hands_over_to_tower_at_once(eddh, eddm):
     assert confirmed(s.say(MUNICH_APPROACH, f"turn left heading {turn.value}, cleared ILS runway {end.name}, "
                                             "speed 180 knots, Lufthansa 4AB"))
     assert s.say(MUNICH_APPROACH, "Munich Approach, Lufthansa 4AB, established") == [
-        f"{CS}, contact Munich Tower one one eight decimal seven zero fife"]
+        f"{CS}, speed one six zero knots until four miles final, contact Munich Tower one one eight decimal seven zero "
+        "fife"]
     assert s.atc.phase == "final"
 
 

@@ -22,7 +22,7 @@ from atc.controller import readback as rb
 from atc.controller import vectors, wake
 from atc.flightplan.model import FlightPlan
 from atc.controller.arrival import Arrival, entry_fix
-from atc.controller.common import APPROACH_SPEED_KT, Response, Station
+from atc.controller.common import STAR_SPEED_KT, Response, Station  # noqa: F401 (STAR_SPEED_KT used from here)
 from atc.phraseology import spoken
 from atc.sim.base import AircraftState
 from atc.sim.traffic import M_PER_NM
@@ -31,7 +31,6 @@ OFF_PATH_NM = 6  # farther than this beside the transition: not flying it, radar
 PASSED_NM = 1.5  # this close to a fix: passed (the FMC turns before it)
 SPEED_AHEAD_NM = 12  # a speed limit this close ahead: "reduce speed …" now
 CLEARANCE_AHEAD_NM = 8  # a transition without vectors: the approach clearance this far before its end
-STAR_SPEED_KT = 250  # what the aircraft flies when Approach takes it: the speed below FL100
 TROMBONE_MAX_NM = 25  # the downwind is made longer for traffic ahead, up to this far out
 ON_THE_WAY_DEG = 45  # before the transition's first fix, heading within this of it: on the way to it
 SHORTCUT_TURN_DEG = 120  # a direct to a later fix only within this of the heading: never sent back
@@ -185,7 +184,7 @@ class TransitionMixin:
         self.phase, self.transition_flown, self.transition_station = "approach", True, station
         self.transition_legs, self.transition_at = legs, target
         self.transition_from = (state.lat, state.lon) if target == 0 else (legs[target - 1].lat, legs[target - 1].lon)
-        self.transition_alt, self.transition_speed, self.transition_star = None, None, star
+        self.transition_alt, self.transition_star = None, star
         direct = self._shortcut_item(state)
         items = self._transition_items(state)
         if self.destination_metar and self.destination_metar.qnh_hpa:
@@ -210,7 +209,8 @@ class TransitionMixin:
         return off <= ON_THE_WAY_DEG
 
     def _transition_items(self, state: AircraftState) -> list[rb.Item]:
-        """What is due now: a lower altitude when the fixes ahead allow one, a speed limit coming close."""
+        """What is due now: a lower altitude when the fixes ahead allow one, a speed limit coming close, below
+        FL100 220 knots (Milestone 12 D)."""
         legs = self.transition_legs[self.transition_at:] + later_legs(self.arrival)
         floor = max([leg.floor_ft for leg in legs if leg.floor_ft] + [self._approach_altitude()])
         floor = -(-floor // 100) * 100
@@ -221,11 +221,12 @@ class TransitionMixin:
             items.append(rb.altitude(floor, "descend"))
         ahead = [leg for leg in self.transition_legs[self.transition_at:] if leg.speed_kt]
         limit = ahead[0] if ahead else None
-        if (limit and self._speeds_given() and limit.speed_kt < (self.transition_speed or STAR_SPEED_KT)
-                and distance_nm(state.lat, state.lon, limit.lat, limit.lon) <= SPEED_AHEAD_NM):
-            self.transition_speed = limit.speed_kt
-            item = rb.speed(limit.speed_kt)
-            items.append(rb.Item(item.key, item.value, f"reduce {item.phrase}"))
+        wanted = [limit.speed_kt] if limit and distance_nm(state.lat, state.lon, limit.lat, limit.lon) <= SPEED_AHEAD_NM \
+            else []
+        if (profile := self._profile_speed(state)) is not None:
+            wanted.append(profile.value)
+        if wanted and (slower := self._reduce(min(wanted))):
+            items.append(slower)
         return items
 
     def _transition_progress(self, state: AircraftState, now: float | None) -> list[Response]:
@@ -304,9 +305,8 @@ class TransitionMixin:
         items = [rb.heading(heading, vectors.turn_direction(state.heading_mag, heading))]
         if said:  # "expect vectors" was said, not yet the miles of the vectors
             self.miles_said = None
-            if self._speeds_given() and (self.transition_speed or STAR_SPEED_KT) > APPROACH_SPEED_KT:
-                speed = rb.speed(APPROACH_SPEED_KT)
-                items.append(rb.Item(speed.key, speed.value, f"reduce {speed.phrase}"))
+            if slower := self._profile_speed(state):
+                items.append(slower)
             self._set_pending(items, station.key)
             return self._transmit(station, f"{self.cs}, " + rb.instruction_text(items)
                                   + self._miles_text(state, expect=True), state)

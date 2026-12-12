@@ -125,7 +125,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         self.transition_at = 0
         self.transition_from: tuple[float, float] | None = None
         self.transition_alt: int | None = None
-        self.transition_speed: int | None = None
+        self.assigned_speed: int | None = None  # the last speed ATC gave (Milestone 12 D)
         self.transition_station: Station | None = None
         self.transition_flown = False
         self.miles_said: int | None = None  # the track miles to touchdown last said (Milestone 12 C)
@@ -472,7 +472,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
             end = self.destination.runway_end(self.arrival_runway)
             to_go = distance_nm(state.lat, state.lon, end.lat, end.lon)
             if to_go <= TOWER_HANDOFF_LATEST_NM or (to_go <= TOWER_HANDOFF_NM and self._established(end, state)):
-                return self._handoff("approach", "arrival_tower", "final", state)
+                return self._handoff("approach", "arrival_tower", "final", state, self._four_miles_speed())
         if self.phase == "landing" and state.on_ground and state.ground_speed_kt < VACATE_SPEED_KT:
             return self._vacate(self.station("arrival_tower"), state)
         return []
@@ -630,7 +630,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         if self.phase == "approach" and re.search(r"\bestablished\b", intent.text):
             tower = self.station("arrival_tower")
             if tower is not None and tower.key != station.key:
-                return self._handoff("approach", "arrival_tower", "final", state)
+                return self._handoff("approach", "arrival_tower", "final", state, self._four_miles_speed())
         if self.phase == "vacating":
             return self._taxi_in(station, state)  # calling Ground after landing means: where to?
         return [self._say(station, f"{self.cs}, roger")]
@@ -677,6 +677,8 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         for item in items:  # the last level or altitude given, for the status display
             if item.key == "direct":
                 self.direct_fix = item.value  # the track miles to go follow it (A1)
+            if item.key == "speed_kt":
+                self.assigned_speed = item.value
             if item.key == "flight_level":
                 self.cleared_level = f"FL{item.value:03d}"
             elif item.key == "altitude_ft":

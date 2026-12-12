@@ -60,7 +60,7 @@ PILOT> /com 118.830
        (COM1 118.830: Munich Approach)
 PILOT> Munich Approach, Lufthansa 4AB, descending flight level 100
        (understood: readback, callsign DLH4AB (yours), flight_level=100)
-ATC:   Lufthansa four Alfa Bravo, Munich Approach, descend altitude four thousand fife hundred feet, QNH one zero one niner, speed two two zero knots, fly heading one niner zero, vectors ILS approach runway zero eight right, fife seven track miles to touchdown
+ATC:   Lufthansa four Alfa Bravo, Munich Approach, descend altitude four thousand fife hundred feet, QNH one zero one niner, fly heading one niner zero, vectors ILS approach runway zero eight right, fife seven track miles to touchdown
 PILOT> descend 4500 feet, QNH 1019, speed 220 knots, heading 190, Lufthansa 4AB
        (understood: readback, callsign DLH4AB (yours), altitude_ft=4500 heading=190 speed_kt=220 qnh=1019)
        (readback correct)
@@ -73,7 +73,7 @@ PILOT> cleared ILS runway 08R, speed 180 knots, Lufthansa 4AB
        (understood: readback, callsign DLH4AB (yours), speed_kt=180 runway=08R)
        (readback correct)
 ATC:   Lufthansa four Alfa Bravo, readback correct
-ATC:   Lufthansa four Alfa Bravo, contact Munich Tower one one eight decimal seven zero fife
+ATC:   Lufthansa four Alfa Bravo, speed one six zero knots until four miles final, contact Munich Tower one one eight decimal seven zero fife
 PILOT> /com 118.705
        (COM1 118.705: Munich Tower)
 PILOT> Munich Tower, Lufthansa 4AB, established ILS 08R

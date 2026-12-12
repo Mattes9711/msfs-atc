@@ -148,9 +148,10 @@ def test_a_transition_without_vectors_ends_in_the_approach_clearance(eddh, eddm)
     oscar, dx002 = legs(s)["OSCAR"], legs(s)["DX002"]
     put(s, eddm, *between(oscar, dx002, 0.1), 240, 7000)  # OSCAR (at or above 6000) passed: down to the FAF's 5000
     [call] = s.say(MUNICH_APPROACH, "Munich Approach, Lufthansa 4AB, 7000 feet")
-    assert call == (f"{CS}, Munich Approach, descend altitude fife thousand feet, {qnh(s).phrase}, cleared transition "
-                    "Oscar, expect ILS approach runway zero eight right, two two track miles to touchdown")
-    assert confirmed(s.say(MUNICH_APPROACH, f"descend 5000 feet, QNH {qnh(s).value}, Lufthansa 4AB"))
+    assert call == (f"{CS}, Munich Approach, descend altitude fife thousand feet, {qnh(s).phrase}, reduce speed two "
+                    "two zero knots, cleared transition Oscar, expect ILS approach runway zero eight right, two two "
+                    "track miles to touchdown")  # below FL100: 220 (Milestone 12 D)
+    assert confirmed(s.say(MUNICH_APPROACH, f"descend 5000 feet, QNH {qnh(s).value}, speed 220 knots, Lufthansa 4AB"))
     put(s, eddm, *between(oscar, dx002, 0.2), 240, 6000)
     assert s.tick() == []  # more than 8 nm before DX002
     put(s, eddm, *between(oscar, dx002, 0.7), 240, 5000)

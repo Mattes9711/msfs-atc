@@ -22,7 +22,7 @@ from atc.controller.common import (APPROACH_SPEED_KT, CENTER_HANDOFF_FT, CENTER_
                                    CROSSING_FL_FT,
                                    VECTOR_ALLOWANCE_NM,
                                    DESCENT_MARGIN_NM, DIRECT_MAX_NM, FINAL_CONE_DEG, FINAL_CONE_NM, FINAL_FIX_NM,
-                                   FINAL_SPEED_KT, GAP_SHRINK_NM, INTERCEPT_ANGLE, JOIN_ACROSS_NM, JOIN_MAX_NM,
+                                   FINAL_SPEED_KT, FOUR_MILES_KT, SPEED_LIMIT_FT, STAR_SPEED_KT, GAP_SHRINK_NM, INTERCEPT_ANGLE, JOIN_ACROSS_NM, JOIN_MAX_NM,
                                    JOIN_MIN_NM, MAX_FL,
                                    ON_COURSE_DEG, ON_FINAL_HEADING_DEG, PATTERN_AGL_FT, PATTERN_NM, SHORTCUTS,
                                    SHORTCUT_MIN_NM,
@@ -32,12 +32,14 @@ from atc.controller.common import (APPROACH_SPEED_KT, CENTER_HANDOFF_FT, CENTER_
 
 
 class AirMixin:
-    def _handoff(self, from_role: str, to_role: str, next_phase: str, state: AircraftState) -> list[Response]:
+    def _handoff(self, from_role: str, to_role: str, next_phase: str, state: AircraftState,
+                 before: list[rb.Item] | None = None) -> list[Response]:
         return self._hand_over(self.station(from_role), self.station(to_role), next_phase, state,
-                               missing=f"no {to_role.replace('_', ' ')} frequency in the airport data")
+                               missing=f"no {to_role.replace('_', ' ')} frequency in the airport data", before=before)
 
     def _hand_over(self, sender: Station | None, receiver: Station | None, next_phase: str, state: AircraftState,
-                   missing: str = "") -> list[Response]:
+                   missing: str = "", before: list[rb.Item] | None = None) -> list[Response]:
+        """"contact Munich Tower …"; before: items said first and read back with it (the 160 knots to 4 nm)."""
         self.phase = next_phase
         if receiver is None:
             return [Response(missing, spoken=False)]
@@ -49,8 +51,9 @@ class AirMixin:
         self.call_next = receiver
         if sender is None:
             return [Response(f"{item.phrase}", spoken=False)]
-        self._set_pending([item], sender.key, handoff_to=receiver.key)
-        return self._transmit(sender, f"{self.cs}, {item.phrase}", state)
+        items = [*(before or []), item]
+        self._set_pending(items, sender.key, handoff_to=receiver.key)
+        return self._transmit(sender, f"{self.cs}, " + rb.instruction_text(items), state)
 
     def _radar_contact(self, station: Station) -> list[Response]:
         """Departure: climb (with Center sectors only up to FL240: Center gives the cruise level). The SID is flown
@@ -476,7 +479,8 @@ class AirMixin:
         items = [rb.altitude(self._approach_altitude(), self._verb(self._approach_altitude(), state))]
         if self.destination_metar and self.destination_metar.qnh_hpa:
             items.append(rb.qnh(self.destination_metar.qnh_hpa))
-        items += [*([rb.speed(APPROACH_SPEED_KT)] if self._speeds_given() else []), rb.heading(heading)]
+        items += [*([rb.speed(APPROACH_SPEED_KT)] if self._speeds_given() and state.alt_msl_ft < SPEED_LIMIT_FT
+                    else []), rb.heading(heading)]  # above FL100 no speed: 250 below it anyway (Milestone 12 D)
         self._set_pending(items, station.key)
         approach_type = "ILS" if end.ils else "RNAV"
         return [self._say(station, f"{self.cs}, {station.name}, " + rb.instruction_text(items) +
@@ -527,6 +531,9 @@ class AirMixin:
             # The transition's downwind: only the base turn, later with traffic ahead (Milestone 10 E)
             if along >= self._base_along_nm(state) - vectors.BASE_TURN_LEAD_NM:
                 return self._base_turn(station, state, end, across, now)
+            if slower := self._profile_speed(state):
+                self._set_pending([slower], station.key)
+                return self._transmit(station, f"{self.cs}, {slower.phrase}", state)
             return self._miles_call(station, state)
         if self.vector_leg == "downwind":
             # Farther out while still high (Milestone 12 B: never cleared above the glide path) or behind traffic
@@ -548,6 +555,9 @@ class AirMixin:
             near = distance_nm(state.lat, state.lon, *base) <= vectors.CORRECT_NEAR_NM
             if off >= vectors.CORRECT_DEG and waited and not near:
                 return self._give_vector(station, state, bearing_deg(state.lat, state.lon, *base), now)
+        if slower := self._profile_speed(state):
+            self._set_pending([slower], station.key)
+            return self._transmit(station, f"{self.cs}, {slower.phrase}", state)
         return self._miles_call(station, state)
 
     def _base_turn(self, station: Station, state: AircraftState, end, across: float, now: float | None):
@@ -562,17 +572,44 @@ class AirMixin:
             towards = "left" if vectors.side_of(across) > 0 else "right"
             return self._approach_clearance(station, state, intercept=True, turn=towards)
         self.vector_leg = "base"
-        return self._give_vector(station, state, vectors.base_heading_true(end, self.vector_side), now)
+        slower = self._reduce(FINAL_SPEED_KT)  # 180 on base (Milestone 12 D)
+        return self._give_vector(station, state, vectors.base_heading_true(end, self.vector_side), now,
+                                 [slower] if slower else [])
 
-    def _give_vector(self, station: Station, state: AircraftState, true_heading: float, now: float | None):
-        """"turn left heading two six zero", read back like every heading."""
+    def _give_vector(self, station: Station, state: AircraftState, true_heading: float, now: float | None,
+                     extra: list[rb.Item] | None = None):
+        """"turn left heading two six zero", read back like every heading; extra: a speed with it."""
         heading = self._magnetic(true_heading)
         if heading == self.vector_heading:
             return []
-        item = rb.heading(heading, vectors.turn_direction(state.heading_mag, heading))
+        items = [rb.heading(heading, vectors.turn_direction(state.heading_mag, heading)), *(extra or [])]
         self.vector_heading, self.vector_at = heading, now
-        self._set_pending([item], station.key)
-        return self._transmit(station, f"{self.cs}, {item.phrase}", state)
+        self._set_pending(items, station.key)
+        return self._transmit(station, f"{self.cs}, " + rb.instruction_text(items), state)
+
+    def _speed_now(self) -> int:
+        """The speed the aircraft flies as ATC sees it: the last one given, else the 250 kt below FL100."""
+        return self.assigned_speed or STAR_SPEED_KT
+
+    def _reduce(self, kt: int) -> rb.Item | None:
+        """"reduce speed one eight zero knots" when the aircraft flies faster and gets speeds at all."""
+        if not self._speeds_given() or self._speed_now() <= kt:
+            return None
+        item = rb.speed(kt)
+        return rb.Item(item.key, item.value, f"reduce {item.phrase}")
+
+    def _profile_speed(self, state: AircraftState) -> rb.Item | None:
+        """Below FL100 on the way to the final: "reduce speed two two zero knots" (Milestone 12 D, the user: "Unter
+        FL100")."""
+        return self._reduce(APPROACH_SPEED_KT) if state.alt_msl_ft < SPEED_LIMIT_FT else None
+
+    def _four_miles_speed(self) -> list[rb.Item]:
+        """With the handoff to Tower: "speed one six zero knots until four miles final" (Milestone 12 D, the user:
+        "Immer"); not when the speed control behind traffic has already begun."""
+        if not self._speeds_given() or self._speed_now() <= FOUR_MILES_KT or self.speed_step:
+            return []
+        item = rb.speed(FOUR_MILES_KT)
+        return [rb.Item(item.key, item.value, f"{item.phrase} until four miles final")]
 
     def _speeds_given(self) -> bool:
         """Approach gives speeds (220 knots on the vectors, 180 on the intercept, the STAR's limits) only to aircraft
@@ -601,7 +638,7 @@ class AirMixin:
         approach_type = "ILS" if end.ils else "RNAV"
         cleared = rb.Item("runway", end.name, f"cleared {approach_type} approach runway {spoken.runway(end.name)}")
         sequence = f"{seq}, " if (seq := self._sequence(state)) else ""  # "number two, traffic to follow …"
-        speed = [rb.speed(FINAL_SPEED_KT)] if self._speeds_given() else []
+        speed = [rb.speed(FINAL_SPEED_KT)] if self._speeds_given() and self._speed_now() > FINAL_SPEED_KT else []
         if intercept and abs(offset) <= ON_COURSE_DEG:  # already on the localizer: no turn needed
             items = [cleared, *speed]
             self._set_pending(items, station.key)

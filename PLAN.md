@@ -1592,7 +1592,15 @@ C. ✅ **Track miles** for the FMC (the user, 2026-12-12: "Erstanruf + Änderung
    (also "how many track miles", "say miles to touchdown") is answered by Approach and by Center (along the
    route). In the phrase list with "Read back a direct on the transition". Emulator 2026-12-12: EDDH-EDDM said 53,
    flown 50; EDDM-EDDH (vectors, "expect direct Hotel Hotel Sierra one tree") said 81, flown 76; 0 findings.
-D. **Speeds by the profile**: 250 kt below FL100, 220 on the transition, 180 on base and intercept, 160 to 4 nm.
+D. ✅ **Speeds by the profile** (the user, 2026-12-12: 220 "Unter FL100", 160 "Immer"): above FL100 Approach gives
+   no speed (250 kt below it anyway; the first call at FL165 had "speed 220" on 2026-11-21), below it "reduce speed
+   two two zero knots", on the transition with the descent or alone, a lower procedure limit 12 nm before its fix
+   first; "reduce speed one eight zero knots" with the base turn (with the approach clearance when there is no
+   base); "speed one six zero knots until four miles final" with the handoff to Tower, read back with it
+   ("160 knots until 4 miles" is heard without "speed"), not once the speed control behind traffic has begun. ATC
+   remembers the last speed given (assigned_speed), never asks for a faster one; light aircraft get none.
+   Emulator 2026-12-12: EDDH-EDDM 220 at 9000 ft, 180 on base, 160 with the handoff; EDDM-EDDH the same with 180 in
+   the clearance; 0 findings.
 E. **Checks**: too high for the crossing restriction or the approach: "expedite descent", or more track miles.
 
 ### Later versions (agreed, in rough order)
