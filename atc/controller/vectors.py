@@ -51,6 +51,10 @@ BASE_LEG_MIN_NM = 2  # less than this left to INTERCEPT_ACROSS_NM when the base 
 STRAIGHT_IN_MORE_NM = 6  # this much farther out in front than the join point: no downwind, straight to the final
 DESCENT_NM_PER_1000_FT = 3  # the 3:1 rule: 3 nm flown for each 1000 ft down
 ENERGY_MARGIN_NM = 4  # and these miles more to slow down to the final speed
+GLIDE_FT_PER_NM = 318  # the 3-degree glide path
+ABOVE_GLIDE_FT = 300  # on final more than this above it: too high to be cleared (Milestone 12 B)
+DOWNWIND_SPEED_KT = 220  # faster than this: 1 nm more for every SLOW_KT_PER_NM to lose (the 3:1 rule's addition)
+SLOW_KT_PER_NM = 10
 CORRECT_DEG = 20  # the way to the base point this far off the assigned heading: a corrected heading
 CORRECT_EVERY_S = 30  # not more often than this
 CORRECT_NEAR_NM = 5  # this close to the base point no correction: the bearing swings there, and the base turn
@@ -114,6 +118,25 @@ def energy_along_nm(height_ft: float, across: float) -> float:
     """How far out the base turn must come at the least for the height still to lose (above the field): the base
     leg and the final are |across| + along miles, the 3:1 rule wants height/1000*3 and the slowing down."""
     return max(0.0, height_ft) / 1000 * DESCENT_NM_PER_1000_FT + ENERGY_MARGIN_NM - abs(across)
+
+
+def energy_nm(height_ft: float, ias_kt: float) -> float:
+    """The track miles an aircraft needs to the threshold at the least: 3 nm per 1000 ft above the field, the
+    slowing down to the final speed, and 1 nm per 10 kt above the downwind speed (Milestone 12 B)."""
+    return (max(0.0, height_ft) / 1000 * DESCENT_NM_PER_1000_FT + ENERGY_MARGIN_NM
+            + max(0.0, ias_kt - DOWNWIND_SPEED_KT) / SLOW_KT_PER_NM)
+
+
+def above_glide_path(height_ft: float, along: float) -> bool:
+    """Too high on the final to be cleared for the approach: more than ABOVE_GLIDE_FT above the 3-degree glide path
+    (height above the field, along: nm out)."""
+    return height_ft > max(0.0, along) * GLIDE_FT_PER_NM + ABOVE_GLIDE_FT
+
+
+def ias_kt(ground_speed_kt: float, alt_ft: float) -> float:
+    """The indicated airspeed, roughly, from the ground speed: the true airspeed is about 2 % higher per 1000 ft
+    (the simulator gives no airspeed here; the wind is left out)."""
+    return ground_speed_kt / (1 + 0.02 * max(0.0, alt_ft) / 1000)
 
 
 def turn_direction(from_heading: float, to_heading: float) -> str:

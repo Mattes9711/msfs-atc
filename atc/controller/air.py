@@ -485,14 +485,17 @@ class AirMixin:
 
     def _first_vector(self, end, state: AircraftState) -> int:
         """The first leg: far out in front of the runway and near the final a 30-degree intercept heading, else to
-        the base point (a downwind, or from far beside in front a long base; Milestone 10 F). Returns the magnetic
-        heading and remembers the leg."""
+        the base point (a downwind, or from far beside in front a long base; Milestone 10 F). Straight in only when
+        its miles are enough for the height and speed (Milestone 12 B: on 2026-11-21 straight in from FL165, cleared
+        14 nm out at 7700 ft, far above the glide path). Returns the magnetic heading and remembers the leg."""
         along, across = vectors.frame(end, state.lat, state.lon)
         self.vector_side, self.vector_at = vectors.side_of(across), None
         join = self._join_nm()
-        base = vectors.base_along_nm(join)
+        base = self._base_along_nm(state)  # farther out while high: then out first, the base turn back (12 B)
         self.vector_inbound = along > base
-        if vectors.straight_in(along, across, join):
+        height = state.alt_msl_ft - self.destination.elevation_ft
+        need = vectors.energy_nm(height, vectors.ias_kt(state.ground_speed_kt, state.alt_msl_ft))
+        if vectors.straight_in(along, across, join) and vectors.path_nm(end, state.lat, state.lon, join) >= need:
             self.vector_leg = "base"
             true = (end.heading_true + INTERCEPT_ANGLE * self.vector_side) % 360
         else:
@@ -507,8 +510,9 @@ class AirMixin:
         station = self.vectoring
         end = self.destination.runway_end(self.arrival_runway)
         along, across = vectors.frame(end, state.lat, state.lon)
-        crossed =vectors.side_of(across) != self.vector_side and abs(across) > 0.2
-        if self._on_final(state) or (self.vector_leg == "base" and (
+        crossed = vectors.side_of(across) != self.vector_side and abs(across) > 0.2
+        high = vectors.above_glide_path(state.alt_msl_ft - self.destination.elevation_ft, along)
+        if (self._on_final(state) and not high) or (self.vector_leg == "base" and (
                 abs(across) <= vectors.INTERCEPT_ACROSS_NM or crossed)):
             self.vectoring, self.vector_leg = None, None
             return self._approach_clearance(station, state, intercept=True)
@@ -518,7 +522,8 @@ class AirMixin:
                 return self._base_turn(station, state, end, across, now)
             return []
         if self.vector_leg == "downwind":
-            base_nm = vectors.base_along_nm(self._join_nm())
+            # Farther out while still high (Milestone 12 B: never cleared above the glide path) or behind traffic
+            base_nm = self._base_along_nm(state)
             base = vectors.base_point(end, self.vector_side * vectors.DOWNWIND_NM, base_nm)
             # Going out on the downwind: the turn 1 nm before the base point's distance, the turn's radius takes the
             # aircraft there (Milestone 10 G: within 2 nm of the point it came at 10 nm and met the localizer 7.8 nm
@@ -542,6 +547,10 @@ class AirMixin:
         """The base turn, or, from a downwind close beside the centreline, the intercept heading and the approach
         clearance at once: the turn towards the centreline, the way round the base leg would have gone."""
         if vectors.base_too_short(across):
+            along, _ = vectors.frame(end, state.lat, state.lon)
+            height = state.alt_msl_ft - self.destination.elevation_ft
+            if vectors.above_glide_path(height, along - vectors.INTERCEPT_RUN_NM):
+                return []  # it would join the final above the glide path: on until lower (Milestone 12 B)
             self.vectoring, self.vector_leg = None, None
             towards = "left" if vectors.side_of(across) > 0 else "right"
             return self._approach_clearance(station, state, intercept=True, turn=towards)

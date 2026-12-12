@@ -34,6 +34,11 @@ CLEARANCE_AHEAD_NM = 8  # a transition without vectors: the approach clearance t
 STAR_SPEED_KT = 250  # what the aircraft flies when Approach takes it: the speed below FL100
 TROMBONE_MAX_NM = 25  # the downwind is made longer for traffic ahead, up to this far out
 ON_THE_WAY_DEG = 45  # before the transition's first fix, heading within this of it: on the way to it
+SHORTCUT_TURN_DEG = 120  # a direct to a later fix only within this of the heading: never sent back
+SHORTCUT_SAVES_NM = 5  # and only when it saves at least this much
+SHORTCUT_NEAR_NM = 3  # not to a fix this close: it is flown to in a moment anyway
+SHORTCUT_DECIDE_NM = 5  # a direct to a fix before the last only this close to the fix flown to: until then the
+# aircraft comes lower, and the direct to the last fix may come instead (a direct the other way can't follow)
 
 
 def path_legs(arrival: Arrival) -> list[Leg]:
@@ -124,6 +129,41 @@ def path_to_go_nm(legs: list[Leg], end, lat: float, lon: float, to_first_nm: flo
     return lead + along + tail
 
 
+def track_via_nm(legs: list[Leg], k: int, lat: float, lon: float, end, base_nm: float) -> float:
+    """The track miles to the threshold flying direct to legs[k], along the legs after it, and from the last one
+    (a downwind flown on until the base turn base_nm out) round the base and the final; a last fix without vectors
+    straight to the threshold."""
+    points = [(leg.lat, leg.lon) for leg in legs]
+    along = sum(distance_nm(*points[i], *points[i + 1]) for i in range(k, len(points) - 1))
+    last = legs[-1]
+    if last.vectors:
+        _, across = vectors.frame(end, last.lat, last.lon)
+        tail = distance_nm(last.lat, last.lon, *vectors.point(end, base_nm, across)) + abs(across) + base_nm
+    else:
+        tail = distance_nm(last.lat, last.lon, end.lat, end.lon)
+    return distance_nm(lat, lon, *points[k]) + along + tail
+
+
+def shortcut_fix(legs: list[Leg], at: int, lat: float, lon: float, heading_true: float, end, base_nm: float,
+                 need_nm: float, last_only: bool = False) -> int | None:
+    """The latest fix after legs[at] to send the aircraft direct to (Milestone 12 B): the track miles that way,
+    with the base turn base_nm out at the most, still enough for the height and speed (need_nm), within
+    SHORTCUT_TURN_DEG of the heading, and SHORTCUT_SAVES_NM shorter than flying on. last_only: only the last fix
+    (the same fix twice at the end, TF and FM, counts as one). None when there is none."""
+    now = track_via_nm(legs, at, lat, lon, end, base_nm)
+    for k in range(len(legs) - 1, at, -1):
+        fix = legs[k]
+        if last_only and fix.ident != legs[-1].ident:
+            break
+        if distance_nm(lat, lon, fix.lat, fix.lon) <= SHORTCUT_NEAR_NM:
+            continue
+        turn = abs((bearing_deg(lat, lon, fix.lat, fix.lon) - heading_true + 540) % 360 - 180)
+        track = track_via_nm(legs, k, lat, lon, end, base_nm)
+        if turn <= SHORTCUT_TURN_DEG and track >= need_nm and now - track >= SHORTCUT_SAVES_NM:
+            return k
+    return None
+
+
 class TransitionMixin:
     def _start_transition(self, station: Station, state: AircraftState) -> list[Response]:
         """Approach's first call when the aircraft is on its way along the transition: altitude, QNH, a speed when
@@ -145,13 +185,16 @@ class TransitionMixin:
         self.transition_legs, self.transition_at = legs, target
         self.transition_from = (state.lat, state.lon) if target == 0 else (legs[target - 1].lat, legs[target - 1].lon)
         self.transition_alt, self.transition_speed, self.transition_star = None, None, star
+        direct = self._shortcut_item(state)
         items = self._transition_items(state)
         if self.destination_metar and self.destination_metar.qnh_hpa:
             at = 1 if items and items[0].key == "altitude_ft" else 0
             items.insert(at, rb.qnh(self.destination_metar.qnh_hpa))
-        self._set_pending(items, station.key)
+        self._set_pending(items + ([direct] if direct else []), station.key)
         approach = f"{arrival.approach_kind} approach runway {spoken.runway(arrival.runway)}"
-        said = [f"expect vectors {approach}"] if star else             [f"cleared transition {arrival.transition.name.title()}", f"expect {approach}"]
+        said = [f"expect vectors {approach}"] if star else \
+            [f"cleared transition {arrival.transition.name.title()}", *([direct.phrase] if direct else []),
+             f"expect {approach}"]
         text = ", ".join([*(i.phrase for i in items), *said])
         return [self._say(station, f"{self.cs}, {station.name}, {text}")]
 
@@ -205,10 +248,33 @@ class TransitionMixin:
                 and distance_nm(state.lat, state.lon, fix.lat, fix.lon) <= CLEARANCE_AHEAD_NM):
             self.transition_legs = None
             return self._transition_clearance(station, state)
-        if items := self._transition_items(state):
+        direct = self._shortcut_item(state)
+        if items := [*([direct] if direct else []), *self._transition_items(state)]:
             self._set_pending(items, station.key)
             return self._transmit(station, f"{self.cs}, " + rb.instruction_text(items), state)
         return []
+
+    def _shortcut_item(self, state: AircraftState) -> rb.Item | None:
+        """"proceed direct Delta Mike four two niner" to a later fix of the transition when the track miles that way
+        are still enough for the height and speed with the base turn where it normally comes (Milestone 12 B, the
+        user: "Direct + Base, sobald es passt"): the downwind made longer up to TROMBONE_MAX_NM stays in hand for
+        traffic and a slow descent, the FMC does not know it. The transition then goes on from that fix. Not along a STAR,
+        nor with an arrival ahead in the sequence: then the whole transition. A fix before the last only
+        SHORTCUT_DECIDE_NM before the fix flown to."""
+        if self.transition_star or self._ahead_in_sequence(state):
+            return None
+        legs, at = self.transition_legs, self.transition_at
+        end = self.destination.runway_end(self.arrival_runway)
+        base = vectors.base_along_nm(self._join_nm())
+        need = vectors.energy_nm(state.alt_msl_ft - self.destination.elevation_ft,
+                                 vectors.ias_kt(state.ground_speed_kt, state.alt_msl_ft))
+        heading_true = (state.heading_mag + (self.destination.mag_var or 0)) % 360
+        decide = distance_nm(state.lat, state.lon, legs[at].lat, legs[at].lon) <= SHORTCUT_DECIDE_NM
+        k = shortcut_fix(legs, at, state.lat, state.lon, heading_true, end, base, need, last_only=not decide)
+        if k is None:
+            return None
+        self.transition_at, self.transition_from = k, (state.lat, state.lon)
+        return rb.direct(legs[k].ident)
 
     def _transition_end(self, station: Station, state: AircraftState, last: Leg, now: float | None):
         """The vectors fix passed: Approach vectors from here, the downwind flown on the procedure's course until the

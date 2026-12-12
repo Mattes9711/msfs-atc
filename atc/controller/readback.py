@@ -70,6 +70,8 @@ def same(key: str, heard, value) -> bool:
     """Equal, except a waypoint: whisper spells unknown names its own way ("Amlou" for AMLUH), so a close spelling of
     the direct-to fix counts."""
     if key == "direct" and isinstance(heard, str):
+        if any(c.isdigit() for c in str(value)):
+            return heard.upper() == str(value).upper()  # a code is spelled: DM428 for DM429 is a wrong fix
         return difflib.SequenceMatcher(None, heard.upper(), str(value).upper()).ratio() >= 0.7
     if key == "taxiways" and isinstance(heard, list):
         # Compared as one string: "bravo one two whiskey" is heard as B12, W, but the taxiway is B12W
@@ -100,7 +102,7 @@ def heading(degrees: int, turn: str | None = None) -> Item:
 
 def direct(fix: str) -> Item:
     """A route clearance, so it is read back (ICAO): 'proceed direct Lular'."""
-    return Item("direct", fix, f"proceed direct {fix.title()}")
+    return Item("direct", fix, f"proceed direct {spoken.fix(fix)}")
 
 
 def pushback(facing: str | None) -> Item:

@@ -1568,9 +1568,20 @@ A. ✅ **Center gives the descent in time, unasked** (the user, 2026-12-12: "man
    1000 ft high. The emulator pilot stays level until the top of descent "when ready". Emulator 2026-12-12:
    EDDH-EDDM (SimBrief) descent 15 nm before the top of descent, left FL350 there, LANDU at about 9200 ft;
    EDDM-EDDH the same; 0 findings.
-B. **The transition shortened by the energy**: Approach keeps the aircraft on the transition while it is high, and
-   shortens it as far as height, speed and traffic allow with a direct to a later fix of the same transition (one
-   the FMC has) or an early base turn; never cleared for the approach above the glide path.
+B. ✅ **The transition shortened by the energy** (the user, 2026-12-12: "Direct + Base, sobald es passt"): "proceed
+   direct Delta Mike four two niner" to the latest fix of the transition whose track miles (with the base turn where
+   it normally comes) are still enough for the height and speed: 3 nm per 1000 ft, 4 nm to slow down, 1 nm per 10 kt
+   above 220 (vectors.energy_nm; the airspeed estimated from the ground speed). In the first call when it fits
+   already ("cleared transition Landu, proceed direct …"), else as soon as it does, with the altitude now due; a fix
+   before the last only 5 nm before the fix flown to (the direct to the last may still come), never a turn of more
+   than 120 degrees, at least 5 nm saved; none along a STAR or with an arrival ahead. The longer downwind (up to 25
+   nm) stays in hand for traffic. EDDM 26 at LANDU: direct DM429 from FL100 and below (104 to 52 nm), DM422 above;
+   08R is the shortest already. A code like DM429 is spelled and must be read back exactly; the parser reads
+   "direct delta mike four two niner". Never cleared above the glide path: straight in only with enough miles, the
+   vectors' base point farther out while high (out first when the aircraft is inside it), on final not cleared more
+   than 300 ft above the glide path, no turn in from a too short base above it. Emulator 2026-12-12: EDDH-EDDM
+   direct DM429 in the first call, 40 nm to cleared in 7 instead of 28 minutes, cleared at 5450 ft below the glide
+   path, established 21 nm out; EDDM-EDDH unchanged; 0 findings.
 C. **Track miles** for the FMC: "expect direct DM438" / "about 30 track miles to touchdown" when it changes.
 D. **Speeds by the profile**: 250 kt below FL100, 220 on the transition, 180 on base and intercept, 160 to 4 nm.
 E. **Checks**: too high for the crossing restriction or the approach: "expedite descent", or more track miles.

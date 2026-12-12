@@ -105,6 +105,12 @@ class Pilot:
             elif i.key == "frequency_khz":
                 words.append(f"Munich Tower {i.value / 1000:.3f}")
                 self.handed_off = True
+            elif i.key == "direct":  # a later fix of the transition: the ones before it left out (Milestone 12 B)
+                words.append(f"direct {i.value}")
+                fix = next(leg for leg in self.s.atc.transition_legs if leg.ident == i.value)
+                while self.route and self.route[0] != (fix.lat, fix.lon):
+                    self.route.pop(0)
+                self.route = self.route or [(fix.lat, fix.lon)]
             else:
                 raise AssertionError(f"the pilot can't read back {i}")
         self._heard(self.s.say(MUNICH_APPROACH, ", ".join(words) + ", Lufthansa 4AB"))
@@ -164,7 +170,7 @@ def headings(pilot):
 
 def assert_flown_well(pilot, alt_ft):  # the approach altitude: the FAF's, else 3000 ft above the field
     texts = [c for c, *_ in pilot.calls]
-    assert not any("direct" in c for c in texts), texts
+    assert not any("direct to" in c for c in texts), texts  # "proceed direct to one zero miles final"
     course = pilot.end.heading_true
     for heading, along, across in headings(pilot):  # never 45 degrees at the final from far beside it
         off = abs((heading + pilot.eddm.mag_var - course + 540) % 360 - 180)
@@ -200,11 +206,11 @@ def test_replay_with_munich_like_procedures_the_transition_then_vectors(eddh, ed
     pilot = Pilot(s, eddm, start, fixes, 10000, course=(eddm.runway_end("26R").heading_true + 180) % 360)
     pilot.check_in("Munich Approach, Lufthansa 4AB, flight level 100")
     first = pilot.calls[0][0]
-    assert "cleared transition Landu" in first and "descend altitude six thousand feet" in first, first
+    # At FL100 the way round DM411 and DM422 is not needed: direct to the downwind's DM429 (Milestone 12 B), and
+    # without DM422's "at or above 6000" down to the FAF's 5000 ft at once
+    assert ("descend altitude fife thousand feet" in first and "cleared transition Landu, proceed direct Delta Mike "
+            "four two niner, expect ILS approach runway two six right" in first), first
     pilot.fly_until(lambda: pilot.approach_cleared)
-    texts = [c for c, *_ in pilot.calls]
-    assert any(c.endswith("reduce speed two two zero knots") for c in texts), texts
-    assert any("descend altitude fife thousand feet" in c for c in texts), texts
     assert_flown_well(pilot, 5000)
 
 

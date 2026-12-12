@@ -31,6 +31,12 @@ def spell(text: str) -> str:
     return " ".join(DIGITS.get(c) or ALPHABET[c] for c in chars)
 
 
+def fix(ident: str) -> str:
+    """A waypoint: a name as a word ("Landu"), a code with digits spelled ("DM429" -> "Delta Mike four two
+    niner")."""
+    return spell(ident) if any(c.isdigit() for c in ident) else ident.title()
+
+
 def callsign(text: str) -> str:
     """'DLH4AB' -> 'Lufthansa four Alfa Bravo'. Unknown airlines and registrations are spelled out."""
     cs = text.upper().replace("-", "").replace(" ", "")

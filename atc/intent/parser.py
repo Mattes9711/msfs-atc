@@ -242,8 +242,9 @@ def extract_items(tokens: list[str], t: str) -> dict:
         items["hold_position"] = True
     if re.search(r"\bprogressive\b", t):  # "request progressive taxi"
         items["progressive"] = True
-    if m := re.search(r"\b(?:direct|dct) (?:to )?([a-z]{2,5})\b", t):
-        items["direct"] = m[1].upper()
+    # "direct landu"; a code spelled or written apart: "direct d m 429", "direct dm 429", "direct dm429" -> DM429
+    if m := re.search(r"\b(?:direct|dct) (?:to )?((?:[a-z] ){1,3}\d{1,3}|[a-z]{1,3} ?\d{1,3}|[a-z]{2,5})\b", t):
+        items["direct"] = m[1].replace(" ", "").upper()
     # "from intersection bravo 4", "intersection departure b4", "from b4"
     if m := re.search(r"\b(?:intersection|from) (?:departure )?([a-z]) ?(\d{1,2})\b", t):
         items["intersection"] = f"{m[1].upper()}{m[2]}"
