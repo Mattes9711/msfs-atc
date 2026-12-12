@@ -52,6 +52,7 @@ class Pilot:
         self.assigned = None  # magnetic heading from ATC
         self.approach_cleared = self.on_localizer = self.handed_off = False
         self.descends, self.t = True, 0  # descends: False = stays level after reading back a descent
+        self.rate_fpm, self.expedite_fpm = 2000, 2500  # how fast it descends, and when told to expedite
         self.calls: list[tuple[str, float, float, float]] = []
         self.heard_at: list[int] = []  # the seconds of each call
         self.track: list[tuple[float, float, float]] = []
@@ -85,7 +86,10 @@ class Pilot:
     def _read_back(self, items):
         words = []
         for i in items:
-            if i.key == "altitude_ft":
+            if i.key == "altitude_ft" and i.phrase.startswith("expedite"):  # Milestone 12 E
+                words.append(f"expediting descent {i.value} feet")
+                self.cleared_ft, self.rate_fpm = i.value, max(self.rate_fpm, self.expedite_fpm)
+            elif i.key == "altitude_ft":
                 words.append(f"descend {i.value} feet")
                 self.cleared_ft = i.value
             elif i.key == "flight_level":
@@ -135,7 +139,7 @@ class Pilot:
         if self.on_localizer:
             floor = min(floor, self.eddm.elevation_ft + max(0.0, along) * 318)  # the glide slope
         if self.descends and self.alt > floor:
-            self.alt = max(floor, self.alt - 2000 / 60 * STEP_S)
+            self.alt = max(floor, self.alt - self.rate_fpm / 60 * STEP_S)
         self.track.append((along, across, self.alt))
         self._update()
 

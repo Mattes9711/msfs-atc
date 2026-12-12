@@ -107,7 +107,7 @@ def test_vectored_high_in_front_out_first_never_cleared_above_the_glide_path(edd
     pilot.fly_until(lambda: pilot.approach_cleared)
     [(cleared, along, _, alt)] = [c for c in pilot.calls if "cleared ILS approach" in c[0]]
     join = along - vectors.INTERCEPT_RUN_NM
-    assert alt - eddm.elevation_ft <= join * vectors.GLIDE_FT_PER_NM, (cleared, along, alt)
+    assert not vectors.above_glide_path(alt - eddm.elevation_ft, join), (cleared, along, alt)
     pilot.fly_until(lambda: pilot.on_localizer)
     assert pilot.where()[0] >= 10 and pilot.alt <= eddm.elevation_ft + pilot.where()[0] * vectors.GLIDE_FT_PER_NM
 

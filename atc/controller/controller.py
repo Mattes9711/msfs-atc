@@ -126,6 +126,9 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         self.transition_from: tuple[float, float] | None = None
         self.transition_alt: int | None = None
         self.assigned_speed: int | None = None  # the last speed ATC gave (Milestone 12 D)
+        self.crossing_watch: tuple | None = None  # (fix, level ft, descent item, said, written) (Milestone 12 E)
+        self.expedited = False  # "expedite descent" said on this approach (12 E)
+        self.downwind_extended = False  # the downwind made longer to lose the height (12 E)
         self.transition_station: Station | None = None
         self.transition_flown = False
         self.miles_said: int | None = None  # the track miles to touchdown last said (Milestone 12 C)
@@ -430,7 +433,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
             return []  # waiting for a readback before the next instruction
         if waited := self._traffic_waits(state):
             return waited
-        if self.phase in AIR_PHASES and (check := self._descent_check(state, now)):
+        if self.phase in AIR_PHASES and (check := self._descent_check(state, now) or self._crossing_check(state)):
             return check
         if (zone := self._ctr_tick(state)) is not None:
             return zone  # into the destination's control zone (Milestone 9 E)

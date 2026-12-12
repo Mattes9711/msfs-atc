@@ -32,6 +32,8 @@ PASSED_NM = 1.5  # this close to a fix: passed (the FMC turns before it)
 SPEED_AHEAD_NM = 12  # a speed limit this close ahead: "reduce speed …" now
 CLEARANCE_AHEAD_NM = 8  # a transition without vectors: the approach clearance this far before its end
 TROMBONE_MAX_NM = 25  # the downwind is made longer for traffic ahead, up to this far out
+EXTEND_MAX_NM = 35  # and for an aircraft still too high up to this far (Milestone 12 E)
+LEVEL_LEFT_FT = 300  # this much above the altitude cleared to: still to descend
 ON_THE_WAY_DEG = 45  # before the transition's first fix, heading within this of it: on the way to it
 SHORTCUT_TURN_DEG = 120  # a direct to a later fix only within this of the heading: never sent back
 SHORTCUT_SAVES_NM = 5  # and only when it saves at least this much
@@ -129,16 +131,21 @@ def path_to_go_nm(legs: list[Leg], end, lat: float, lon: float, to_first_nm: flo
     return lead + along + tail
 
 
-def track_via_nm(legs: list[Leg], k: int, lat: float, lon: float, end, base_nm: float) -> float:
+def track_via_nm(legs: list[Leg], k: int, lat: float, lon: float, end, base_nm: float,
+                 vectors_after: bool = False) -> float:
     """The track miles to the threshold flying direct to legs[k], along the legs after it, and from the last one
     (a downwind flown on until the base turn base_nm out) round the base and the final; a last fix without vectors
-    straight to the threshold."""
+    straight to the threshold, after a STAR's (vectors_after) the radar vectors' way (vectors.path_nm)."""
     points = [(leg.lat, leg.lon) for leg in legs]
     along = sum(distance_nm(*points[i], *points[i + 1]) for i in range(k, len(points) - 1))
     last = legs[-1]
     if last.vectors:
         _, across = vectors.frame(end, last.lat, last.lon)
         tail = distance_nm(last.lat, last.lon, *vectors.point(end, base_nm, across)) + abs(across) + base_nm
+    elif vectors_after:
+        _, across = vectors.frame(end, last.lat, last.lon)
+        tail = distance_nm(last.lat, last.lon, *vectors.base_point(end, across, base_nm)) + vectors.DOWNWIND_NM + \
+            base_nm
     else:
         tail = distance_nm(last.lat, last.lon, end.lat, end.lon)
     return distance_nm(lat, lon, *points[k]) + along + tail
@@ -255,7 +262,45 @@ class TransitionMixin:
             self._set_pending(items, station.key)
             text = rb.instruction_text(items) + (", " + changed if (changed := self._miles_changed(state)) else "")
             return self._transmit(station, f"{self.cs}, {text}", state)
-        return self._miles_call(station, state)
+        return self._energy_check(station, state) or self._miles_call(station, state)
+
+    def _energy_check(self, station: Station, state: AircraftState) -> list[Response]:
+        """Too high for the track miles left (Milestone 12 E, the user: "Erst expedite, dann Strecke"): once per
+        approach "expedite descent altitude fife thousand feet", read back like the descent. The longer downwind
+        follows when that is not enough (_downwind_extension)."""
+        cleared = self._cleared_ft()
+        if self.expedited or self.approach_cleared or cleared is None or \
+                state.alt_msl_ft <= cleared + LEVEL_LEFT_FT:
+            return []
+        track = self._track_miles(state)
+        need = vectors.energy_nm(state.alt_msl_ft - self.destination.elevation_ft,
+                                 vectors.ias_kt(state.ground_speed_kt, state.alt_msl_ft))
+        if track is None or need <= track:
+            return []
+        self.expedited = True
+        item = rb.level(cleared // 100, "descend") if (self.cleared_level or "").startswith("FL") \
+            else rb.altitude(cleared, "descend")
+        expedite = rb.Item(item.key, item.value, "expedite descent " + item.phrase.removeprefix("descend "))
+        self._set_pending([expedite], station.key)
+        return self._transmit(station, f"{self.cs}, {expedite.phrase}", state)
+
+    def _downwind_extension(self, station: Station, state: AircraftState, along: float) -> list[Response]:
+        """Where the base turn was planned but the aircraft is still too high for it: the downwind made longer
+        (up to EXTEND_MAX_NM), said once with the track miles that way: "extending downwind for descent, six two
+        track miles to touchdown" (Milestone 12 E)."""
+        planned = self._planned_base_nm(state)
+        if self.downwind_extended or along < planned - vectors.BASE_TURN_LEAD_NM or \
+                self._base_along_nm(state) - vectors.BASE_TURN_LEAD_NM <= along:
+            return []
+        self.downwind_extended = True
+        expected = self.miles_said - self.miles_flown if self.miles_said is not None else None
+        miles = self._track_miles(state)
+        if expected is not None and miles is not None and miles - expected < MILES_CHANGE_NM:
+            self._miles_phrase(state)  # not worth a word: the new count from now on
+            return []
+        phrase = self._miles_phrase(state)
+        return self._transmit(station, f"{self.cs}, extending downwind for descent" +
+                              (f", {phrase}" if phrase else ""), state)
 
     def _shortcut_item(self, state: AircraftState) -> rb.Item | None:
         """"proceed direct Delta Mike four two niner" to a later fix of the transition when the track miles that way
@@ -343,9 +388,9 @@ class TransitionMixin:
             return max(0.0, along)
         if self.transition_legs and self.transition_at < len(self.transition_legs):
             return track_via_nm(self.transition_legs, self.transition_at, state.lat, state.lon, end,
-                                self._planned_base_nm(state))
+                                self._planned_base_nm(state), vectors_after=self.transition_star)
         if self.vectoring and self.vector_leg == "downwind":
-            base = self._planned_base_nm(state)
+            base = self._base_along_nm(state) if self.downwind_extended else self._planned_base_nm(state)
             beside = across if self.vector_own else self.vector_side * vectors.DOWNWIND_NM
             return distance_nm(state.lat, state.lon, *vectors.point(end, base, beside)) + abs(beside) + base
         if self.vectoring:
@@ -431,4 +476,4 @@ class TransitionMixin:
         _, across = vectors.frame(self.destination.runway_end(self.arrival_runway), state.lat, state.lon)
         base = vectors.base_along_nm(self._join_nm())
         energy = vectors.energy_along_nm(state.alt_msl_ft - self.destination.elevation_ft, across)
-        return min(max(TROMBONE_MAX_NM, base), max(self._planned_base_nm(state), energy))
+        return max(self._planned_base_nm(state), min(max(EXTEND_MAX_NM, base), energy))

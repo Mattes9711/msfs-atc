@@ -1601,7 +1601,17 @@ D. ✅ **Speeds by the profile** (the user, 2026-12-12: 220 "Unter FL100", 160 "
    remembers the last speed given (assigned_speed), never asks for a faster one; light aircraft get none.
    Emulator 2026-12-12: EDDH-EDDM 220 at 9000 ft, 180 on base, 160 with the handoff; EDDM-EDDH the same with 180 in
    the clearance; 0 findings.
-E. **Checks**: too high for the crossing restriction or the approach: "expedite descent", or more track miles.
+E. ✅ **Checks** (the user, 2026-12-12: the crossing "vorher warnen", the approach "Erst expedite, dann Strecke"):
+   the crossing restriction is said only when it can still be met by the 3:1 rule, and then watched: when the
+   height above it needs more miles than are left along the route to the fix (not straight there: that warned
+   right at the top of descent), once "expedite descent, cross Landu at or below flight level one hundred", not
+   before the top of descent after "when ready". On the approach, when the height and speed need more track miles
+   than planned, once "expedite descent altitude fife thousand feet" (read back "expediting descent 5000 feet");
+   where the base turn was planned but the aircraft is still too high, the downwind goes on (up to 35 nm),
+   "extending downwind for descent, … track miles to touchdown" when that adds 10 nm or more, silently otherwise.
+   Emulator 2026-12-12: EDDH-EDDM and EDDM-EDDH descending in time, nothing said; 0 findings.
+
+Milestone 12 done (2026-12-12): A to E.
 
 ### Later versions (agreed, in rough order)
 

@@ -57,6 +57,9 @@ def readback_part(item: rb.Item) -> str:
         return f"hold short runway {value}"
     if key == "taxiways":
         return "via " + ", ".join(value)
+    if phrase.startswith("expedite descent ") and key in ("flight_level", "altitude_ft"):  # Milestone 12 E
+        return f"expediting descent flight level {value:03d}" if key == "flight_level" else \
+            f"expediting descent {value} feet"
     if key == "flight_level":
         when, verb = ("when ready ", phrase.removeprefix("when ready ")) if phrase.startswith("when ready ") \
             else ("", phrase)

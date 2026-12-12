@@ -44,8 +44,9 @@ def descending(eddh, eddm, runway=None, procedures=PROCEDURES):
 
 def test_the_star_for_the_landing_runway_not_the_filed_one(eddh, eddm):
     s, calls = descending(eddh, eddm, "26R")  # filed: LAND2A, for the 08 runways
-    assert calls == [f"{CS}, descend flight level one hundred, cross Landu at or below flight level one hundred, "
-                     "cleared Landu two Bravo arrival, expect ILS approach runway two six right"]
+    # At EXUSI LANDU's "at or below FL100" can't be met from FL300 any more: not said (Milestone 12 E)
+    assert calls == [f"{CS}, descend flight level one hundred, cleared Landu two Bravo arrival, expect ILS approach "
+                     "runway two six right"]
     a = s.atc.arrival
     assert (a.runway, a.star.name, a.approach.name, a.transition.name) == ("26R", "LAND2B", "I26R", "MIKEY")
     assert a.transition.vectors_from.ident == "DX001"  # where Approach's vectors start (part E)

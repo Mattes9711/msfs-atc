@@ -377,6 +377,8 @@ class AirMixin:
             self.descent_when_ready = self.top_of_descent_in_nm(state) > DESCENT_LEAD_NM
             items = [rb.level(level_ft // 100, "when ready descend" if self.descent_when_ready else "descend")]
             crossing, written = self._crossing_restriction(level_ft, state) or (None, None)
+            if crossing:
+                self.crossing_watch = (self.arrival.star.legs[0], level_ft, items[0], crossing, written)
         else:
             items = [rb.altitude(DESCENT_ALTITUDE_FT, self._verb(DESCENT_ALTITUDE_FT, state))]
             if self.destination_metar and self.destination_metar.qnh_hpa:
@@ -389,15 +391,50 @@ class AirMixin:
                           f"expect {self.arrival.approach_kind} approach runway {spoken.runway(self.arrival_runway)}"])
         return self._transmit(station, f"{self.cs}, {text}", state)
 
+    def _crossing_check(self, state: AircraftState) -> list[Response]:
+        """The crossing restriction watched (Milestone 12 E, the user: "vorher warnen"): when the height above it
+        needs more miles by the 3:1 rule than are left to the fix, once "expedite descent, cross Landu at or below
+        flight level one hundred", read back like the descent. Not before the top of descent after "when ready";
+        over once the fix is passed or the level reached."""
+        if self.crossing_watch is None:
+            return []
+        fix, level_ft, item, said, written = self.crossing_watch
+        dist = self._track_to_fix_nm(fix, state)
+        passed = distance_nm(state.lat, state.lon, fix.lat, fix.lon) <= 1.5 or \
+            all(w.ident != fix.ident for w in self._route_ahead(state))
+        if passed or state.alt_msl_ft <= level_ft + LEVEL_REACHED_FT or self.phase not in ("climb", "enroute", "arrival"):
+            self.crossing_watch = None
+            return []
+        if self.descent_when_ready and self.top_of_descent_in_nm(state) > 0:
+            return []
+        if (state.alt_msl_ft - level_ft) / 1000 * vectors.DESCENT_NM_PER_1000_FT <= dist:
+            return []
+        station = self.expected_station()
+        if station is None or self.pending:
+            return []
+        self.crossing_watch = None
+        expedite = rb.Item(item.key, item.value, "expedite descent " + item.phrase.split("descend ", 1)[1])
+        self._set_pending([expedite], station.key, tail=written)
+        return self._transmit(station, f"{self.cs}, expedite descent, {said}", state)
+
+    def _track_to_fix_nm(self, fix, state: AircraftState) -> float:
+        """The miles along the route to a fix of it (the STAR's first), not straight there: the descent is planned
+        along the route (the emulator, 2026-12-12: straight to LANDU "expedite" came right at the top of descent)."""
+        dest = (self.destination.lat, self.destination.lon)
+        return self._track_to_go_nm(state) - track_to_go_nm(self.plan.waypoints, dest, fix.lat, fix.lon)
+
     def _crossing_restriction(self, level_ft: int, state: AircraftState) -> tuple[str, str] | None:
         """("cross LANDU at or below flight level one hundred", as the pilot writes it: "... flight level 100"): the
-        STAR's first fix when its "at or below" is the level Center descends to, and the fix is still ahead."""
+        STAR's first fix when its "at or below" is the level Center descends to, the fix is still ahead and far
+        enough to make it by the 3:1 rule."""
         arrival = self.arrival
         first = arrival.star.legs[0] if arrival and arrival.star and arrival.star.legs else None
         if first is None or first.lat is None or not first.ceiling_ft or first.ceiling_ft // 100 * 100 != level_ft:
             return None
         if all(w.ident != first.ident for w in self._route_ahead(state)):
             return None
+        if (state.alt_msl_ft - level_ft) / 1000 * vectors.DESCENT_NM_PER_1000_FT > self._track_to_fix_nm(first, state):
+            return None  # given too late to be met (Milestone 12 E): not said, so not watched either
         if level_ft >= CROSSING_FL_FT:
             said, written = spoken.flight_level(level_ft), f"flight level {level_ft // 100:03d}"
         else:
@@ -531,10 +568,12 @@ class AirMixin:
             # The transition's downwind: only the base turn, later with traffic ahead (Milestone 10 E)
             if along >= self._base_along_nm(state) - vectors.BASE_TURN_LEAD_NM:
                 return self._base_turn(station, state, end, across, now)
+            if extended := self._downwind_extension(station, state, along):
+                return extended
             if slower := self._profile_speed(state):
                 self._set_pending([slower], station.key)
                 return self._transmit(station, f"{self.cs}, {slower.phrase}", state)
-            return self._miles_call(station, state)
+            return self._energy_check(station, state) or self._miles_call(station, state)
         if self.vector_leg == "downwind":
             # Farther out while still high (Milestone 12 B: never cleared above the glide path) or behind traffic
             base_nm = self._base_along_nm(state)
@@ -555,10 +594,13 @@ class AirMixin:
             near = distance_nm(state.lat, state.lon, *base) <= vectors.CORRECT_NEAR_NM
             if off >= vectors.CORRECT_DEG and waited and not near:
                 return self._give_vector(station, state, bearing_deg(state.lat, state.lon, *base), now)
+        if self.vector_leg == "downwind" and not self.vector_inbound and \
+                (extended := self._downwind_extension(station, state, along)):
+            return extended
         if slower := self._profile_speed(state):
             self._set_pending([slower], station.key)
             return self._transmit(station, f"{self.cs}, {slower.phrase}", state)
-        return self._miles_call(station, state)
+        return self._energy_check(station, state) or self._miles_call(station, state)
 
     def _base_turn(self, station: Station, state: AircraftState, end, across: float, now: float | None):
         """The base turn, or, from a downwind close beside the centreline, the intercept heading and the approach
