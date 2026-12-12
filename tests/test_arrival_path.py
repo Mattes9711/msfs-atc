@@ -50,7 +50,7 @@ def test_handed_over_before_the_first_fix_and_flying_to_it(eddh, eddm):
     before_landu(s, eddm, 16)
     assert s.say(MUNICH_APPROACH, "Munich Approach, Lufthansa 4AB, descending flight level 100") == [
         f"{CS}, Munich Approach, descend altitude six thousand feet, {qnh(s).phrase}, cleared transition Landu, "
-        "expect ILS approach runway zero eight right"]
+        "expect ILS approach runway zero eight right, seven niner track miles to touchdown"]
     assert s.atc.vectoring is None and s.atc.transition_legs
 
 

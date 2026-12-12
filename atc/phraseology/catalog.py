@@ -149,7 +149,8 @@ PHRASES = (
            note="With a SimBrief plan Center adds \"cleared … arrival\" (the STAR): say it in the readback too."),
     # --- Approach ----------------------------------------------------------------------------------------------
     Phrase("Approach", "First call to Approach", "{station}, {callsign}, descending flight level 100",
-           "Altitude and QNH, a speed and a heading: radar vectors to the ILS", "readback", {"flight_level": 100}),
+           "Altitude and QNH, the transition or a heading for radar vectors, the track miles to touchdown", "readback",
+           {"flight_level": 100}),
     Phrase("Approach", "Read back the vectors",
            "Descend {altitude}, QNH {qnh}, speed 220 knots, heading 230, {callsign}", CORRECT,
            "readback", {"altitude_ft": 5000, "qnh": 1018, "speed_kt": 220, "heading": 230},
@@ -158,6 +159,15 @@ PHRASES = (
            "Turn left heading 200, cleared ILS runway {runway}, speed 180 knots, {callsign}",
            CORRECT, "readback", {"heading": 200, "runway": "23", "speed_kt": 180},
            note="Intercept the localizer on that heading, then follow the glide slope down."),
+    Phrase("Approach", "Request track miles", "{station}, {callsign}, request track miles",
+           "The miles still to fly to touchdown, for the FMC", "request_track_miles",
+           note="Approach also says them in its first call and again when its plan changes them by 10 nm or more "
+                "(a direct, a longer downwind for traffic). With vectors it adds \"expect direct …\": the approach's "
+                "first fix to plan in the FMC, not read back."),
+    Phrase("Approach", "Read back a direct on the transition", "Direct DM429, descend {altitude}, {callsign}",
+           CORRECT, "readback", {"direct": "DM429", "altitude_ft": 5000},
+           note="Approach shortens the transition when you are low enough. Codes like DM429 are spelled: read back "
+                "every letter and digit."),
     Phrase("Approach", "Established on the approach", "{station}, {callsign}, established ILS runway {runway}",
            "The handoff to Tower", "checkin", {"runway": "23"}),
     # --- Arrival Tower and Ground ------------------------------------------------------------------------------

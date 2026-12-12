@@ -128,6 +128,10 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         self.transition_speed: int | None = None
         self.transition_station: Station | None = None
         self.transition_flown = False
+        self.miles_said: int | None = None  # the track miles to touchdown last said (Milestone 12 C)
+        self.miles_flown = 0.0  # flown since
+        self.miles_at: tuple[float, float] | None = None
+        self.miles_plan: tuple | None = None  # Approach's plan when they were said: only its changes are told
         self.transition_star = False  # no transition: the STAR's fixes followed, vectors after its last (F)
         self.apron_handed = False  # Apron has handed the departure over to Ground
         self.apron_in = False  # Ground has handed the arrival over to Apron
@@ -406,6 +410,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         Safety calls come first and don't wait for outstanding readbacks. `now` (seconds, from the live loop's
         clock) is only needed for hints that wait; without it they are left out, so ATC stays deterministic."""
         self.state = state  # for status()
+        self._count_miles(state)
         safety = self._runway_incursion(state) or self._go_around_check(state)
         self.first_tick = False
         if safety:
@@ -493,6 +498,8 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
             return self._wind_check(station)
         if intent.kind == "request_qnh":
             return self._qnh(station)
+        if intent.kind == "request_track_miles":
+            return self._track_miles_answer(station, state)
         if intent.kind == "request_weather":
             return self._weather_report(station)
         if intent.kind == "confirm":

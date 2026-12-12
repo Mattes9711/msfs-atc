@@ -81,7 +81,7 @@ def test_fly_the_transition_with_altitudes_speeds_and_vectors_at_its_end(eddh, e
     put(s, eddm, *between(fixes["LANDU"], fixes["DT001"]), 160, 10000)
     assert s.say(MUNICH_APPROACH, "Munich Approach, Lufthansa 4AB, flight level 100") == [
         f"{CS}, Munich Approach, descend altitude six thousand feet, {qnh(s).phrase}, cleared transition Landu, "
-        "expect ILS approach runway zero eight right"]
+        "expect ILS approach runway zero eight right, fife fife track miles to touchdown"]
     assert s.atc.vectoring is None and s.atc.transition_legs
     assert confirmed(s.say(MUNICH_APPROACH, f"descend 6000 feet, QNH {qnh(s).value}, Lufthansa 4AB"))
     # DT001 passed, DT002 with its 220 kt close ahead
@@ -136,7 +136,10 @@ def test_leaving_the_transition_brings_vectors(eddh, eddm):
     lat, lon = between(fixes["LANDU"], fixes["DT001"], 0.7)
     put(s, eddm, lat - 0.2, lon - 0.1, 200, 9000)  # 12 nm south-west of it
     [call] = s.tick()
-    assert call.startswith(f"{CS}, turn ") and call.endswith(", vectors ILS approach runway zero eight right")
+    # Vectors now: the approach's first fix to plan in the FMC, and the miles (Milestone 12 C)
+    assert call.startswith(f"{CS}, turn ") and call.endswith(", vectors ILS approach runway zero eight right, expect "
+                                                             "direct Delta X-ray zero zero two, four six track miles "
+                                                             "to touchdown")
     assert s.atc.transition_legs is None and s.atc.vectoring is not None
 
 
@@ -146,7 +149,7 @@ def test_a_transition_without_vectors_ends_in_the_approach_clearance(eddh, eddm)
     put(s, eddm, *between(oscar, dx002, 0.1), 240, 7000)  # OSCAR (at or above 6000) passed: down to the FAF's 5000
     [call] = s.say(MUNICH_APPROACH, "Munich Approach, Lufthansa 4AB, 7000 feet")
     assert call == (f"{CS}, Munich Approach, descend altitude fife thousand feet, {qnh(s).phrase}, cleared transition "
-                    "Oscar, expect ILS approach runway zero eight right")
+                    "Oscar, expect ILS approach runway zero eight right, two two track miles to touchdown")
     assert confirmed(s.say(MUNICH_APPROACH, f"descend 5000 feet, QNH {qnh(s).value}, Lufthansa 4AB"))
     put(s, eddm, *between(oscar, dx002, 0.2), 240, 6000)
     assert s.tick() == []  # more than 8 nm before DX002

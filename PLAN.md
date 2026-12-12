@@ -1582,7 +1582,16 @@ B. ✅ **The transition shortened by the energy** (the user, 2026-12-12: "Direct
    than 300 ft above the glide path, no turn in from a too short base above it. Emulator 2026-12-12: EDDH-EDDM
    direct DM429 in the first call, 40 nm to cleared in 7 instead of 28 minutes, cleared at 5450 ft below the glide
    path, established 21 nm out; EDDM-EDDH unchanged; 0 findings.
-C. **Track miles** for the FMC: "expect direct DM438" / "about 30 track miles to touchdown" when it changes.
+C. ✅ **Track miles** for the FMC (the user, 2026-12-12: "Erstanruf + Änderung", "expect direct" with vectors):
+   Approach's first call ends in "fife tree track miles to touchdown", along the transition and round the planned
+   pattern (the base turn where planned, behind traffic farther out; not the extra miles for an aircraft still
+   high), on vectors with "expect direct Delta Mike four tree eight" first (the approach's first fix, a hint, not
+   read back). Said again only when Approach's plan changes (a direct, a longer downwind for traffic: "downwind
+   extended for traffic, …", other vectors) and the miles differ by 10 nm or more from what was said less the miles
+   flown; a smaller change becomes the new count silently, a drift off the way is not told. "request track miles"
+   (also "how many track miles", "say miles to touchdown") is answered by Approach and by Center (along the
+   route). In the phrase list with "Read back a direct on the transition". Emulator 2026-12-12: EDDH-EDDM said 53,
+   flown 50; EDDM-EDDH (vectors, "expect direct Hotel Hotel Sierra one tree") said 81, flown 76; 0 findings.
 D. **Speeds by the profile**: 250 kt below FL100, 220 on the transition, 180 on base and intercept, 160 to 4 nm.
 E. **Checks**: too high for the crossing restriction or the approach: "expedite descent", or more track miles.
 

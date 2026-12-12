@@ -54,7 +54,7 @@ def test_the_plans_star_is_followed_to_its_last_fix_then_vectors(eddh, eddm):
     put(s, eddm, *between(LANDU, MIQ, 0.4), 90, 10000)
     assert s.say(MUNICH_APPROACH, "Munich Approach, Lufthansa 4AB, flight level 100") == [
         f"{CS}, Munich Approach, descend altitude four thousand fife hundred feet, {qnh(s).phrase}, expect vectors "
-        "ILS approach runway zero eight right"]
+        "ILS approach runway zero eight right, tree one track miles to touchdown"]
     assert s.atc.vectoring is None and s.atc.transition_star
     assert confirmed(s.say(MUNICH_APPROACH, f"descend 4500 feet, QNH {qnh(s).value}, Lufthansa 4AB"))
     put(s, eddm, *between(LANDU, MIQ, 0.8), 90, 7000)
@@ -62,7 +62,7 @@ def test_the_plans_star_is_followed_to_its_last_fix_then_vectors(eddh, eddm):
     lat, lon = between(LANDU, MIQ, 1.05)  # MIQ passed, 14 nm beside the final abeam the threshold
     put(s, eddm, lat, lon, 90, 5000)
     [call] = s.tick()
-    assert call.startswith(f"{CS}, turn ") and call.endswith(", reduce speed two two zero knots")
+    assert call.startswith(f"{CS}, turn ") and call.endswith(", reduce speed two two zero knots, tree tree track miles to touchdown")
     assert s.atc.vectoring is not None and s.atc.vector_leg == "downwind"
 
 

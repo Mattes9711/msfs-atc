@@ -37,6 +37,7 @@ ON_THE_WAY_DEG = 45  # before the transition's first fix, heading within this of
 SHORTCUT_TURN_DEG = 120  # a direct to a later fix only within this of the heading: never sent back
 SHORTCUT_SAVES_NM = 5  # and only when it saves at least this much
 SHORTCUT_NEAR_NM = 3  # not to a fix this close: it is flown to in a moment anyway
+MILES_CHANGE_NM = 10  # the track miles to touchdown said again when they change by this much (Milestone 12 C)
 SHORTCUT_DECIDE_NM = 5  # a direct to a fix before the last only this close to the fix flown to: until then the
 # aircraft comes lower, and the direct to the last fix may come instead (a direct the other way can't follow)
 
@@ -195,7 +196,7 @@ class TransitionMixin:
         said = [f"expect vectors {approach}"] if star else \
             [f"cleared transition {arrival.transition.name.title()}", *([direct.phrase] if direct else []),
              f"expect {approach}"]
-        text = ", ".join([*(i.phrase for i in items), *said])
+        text = ", ".join([*(i.phrase for i in items), *said]) + self._miles_text(state, expect=star)
         return [self._say(station, f"{self.cs}, {station.name}, {text}")]
 
     def _on_the_way_to(self, fix: Leg, state: AircraftState) -> bool:
@@ -251,8 +252,9 @@ class TransitionMixin:
         direct = self._shortcut_item(state)
         if items := [*([direct] if direct else []), *self._transition_items(state)]:
             self._set_pending(items, station.key)
-            return self._transmit(station, f"{self.cs}, " + rb.instruction_text(items), state)
-        return []
+            text = rb.instruction_text(items) + (", " + changed if (changed := self._miles_changed(state)) else "")
+            return self._transmit(station, f"{self.cs}, {text}", state)
+        return self._miles_call(station, state)
 
     def _shortcut_item(self, state: AircraftState) -> rb.Item | None:
         """"proceed direct Delta Mike four two niner" to a later fix of the transition when the track miles that way
@@ -300,16 +302,18 @@ class TransitionMixin:
         end = self.destination.runway_end(self.arrival_runway)
         heading = self._first_vector(end, state)
         items = [rb.heading(heading, vectors.turn_direction(state.heading_mag, heading))]
-        if said:
+        if said:  # "expect vectors" was said, not yet the miles of the vectors
+            self.miles_said = None
             if self._speeds_given() and (self.transition_speed or STAR_SPEED_KT) > APPROACH_SPEED_KT:
                 speed = rb.speed(APPROACH_SPEED_KT)
                 items.append(rb.Item(speed.key, speed.value, f"reduce {speed.phrase}"))
             self._set_pending(items, station.key)
-            return self._transmit(station, f"{self.cs}, " + rb.instruction_text(items), state)
+            return self._transmit(station, f"{self.cs}, " + rb.instruction_text(items)
+                                  + self._miles_text(state, expect=True), state)
         self._set_pending(items, station.key)
         kind = "ILS" if end.ils else "RNAV"
         return self._transmit(station, f"{self.cs}, {items[0].phrase}, vectors {kind} approach runway "
-                                       f"{spoken.runway(end.name)}", state)
+                                       f"{spoken.runway(end.name)}" + self._miles_text(state, expect=True), state)
 
     def _transition_clearance(self, station: Station, state: AircraftState) -> list[Response]:
         """At the end of a transition flown without vectors (it ends on the final): "cleared ILS approach …"."""
@@ -321,6 +325,104 @@ class TransitionMixin:
         self._set_pending([cleared], station.key)
         return self._transmit(station, f"{self.cs}, {sequence}{cleared.phrase}", state)
 
+    # --- the track miles to touchdown (Milestone 12 C, the user: "Erstanruf + Änderung", "expect direct" with the
+    # vectors) ------------------------------------------------------------------------------------------------
+
+    def _track_miles(self, state: AircraftState) -> float | None:
+        """The miles still to fly to the threshold as Approach plans them: along the transition and round the
+        pattern with the base turn where it is planned (behind traffic farther out, not the extra miles for an
+        aircraft still high), on the vectors from where the aircraft is, cleared along the final; before Approach
+        along the route (as for the descent)."""
+        if self.destination is None or not self.arrival_runway:
+            return None
+        end = self.destination.runway_end(self.arrival_runway)
+        if end is None:
+            return None
+        along, across = vectors.frame(end, state.lat, state.lon)
+        if self.approach_cleared or self.phase in ("final", "landing"):
+            return max(0.0, along)
+        if self.transition_legs and self.transition_at < len(self.transition_legs):
+            return track_via_nm(self.transition_legs, self.transition_at, state.lat, state.lon, end,
+                                self._planned_base_nm(state))
+        if self.vectoring and self.vector_leg == "downwind":
+            base = self._planned_base_nm(state)
+            beside = across if self.vector_own else self.vector_side * vectors.DOWNWIND_NM
+            return distance_nm(state.lat, state.lon, *vectors.point(end, base, beside)) + abs(beside) + base
+        if self.vectoring:
+            return abs(across) + max(0.0, along)
+        return self._path_to_go_nm(state)
+
+    def _miles_phrase(self, state: AircraftState) -> str | None:
+        """"fife two track miles to touchdown", remembered as said."""
+        miles = self._track_miles(state)
+        if miles is None:
+            return None
+        self.miles_said, self.miles_flown, self.miles_at = round(miles), 0.0, (state.lat, state.lon)
+        self.miles_plan = self._miles_plan(state)
+        return f"{spoken.digits(self.miles_said)} track miles to touchdown"
+
+    def _miles_text(self, state: AircraftState, expect: bool = False) -> str:
+        """The end of Approach's first call: ", 52 track miles to touchdown"; with vectors (expect) first "expect
+        direct Delta Mike four three eight", the approach's first fix, for the FMC: a hint, not read back."""
+        phrase = self._miles_phrase(state)
+        if phrase is None:
+            return ""
+        fix = self._join_fix() if expect else None
+        return f", expect direct {spoken.fix(fix.ident)}, {phrase}" if fix else f", {phrase}"
+
+    def _count_miles(self, state: AircraftState) -> None:
+        """Every tick: the miles flown since the track miles were said."""
+        if self.miles_said is None or self.miles_at is None:
+            return
+        self.miles_flown += distance_nm(*self.miles_at, state.lat, state.lon)
+        self.miles_at = (state.lat, state.lon)
+
+    def _miles_plan(self, state: AircraftState) -> tuple:
+        """What Approach plans: the runway, the transition's fix flown to, the vectors, the base turn's distance."""
+        return (self.arrival_runway, self.transition_at if self.transition_legs else None, bool(self.vectoring),
+                round(self._planned_base_nm(state)) if self.destination and self.arrival_runway else None)
+
+    def _miles_changed(self, state: AircraftState) -> str | None:
+        """The track miles said again when Approach's plan changed (a direct, a longer downwind for traffic, other
+        vectors) and they differ by MILES_CHANGE_NM from what was said less the miles flown since; not for a drift
+        off the way. None once cleared for the approach."""
+        if self.miles_said is None or self.approach_cleared or self._miles_plan(state) == self.miles_plan:
+            return None
+        miles = self._track_miles(state)
+        if miles is None:
+            return None
+        expected = self.miles_said - self.miles_flown
+        phrase = self._miles_phrase(state)  # the new plan's miles count from now on, also when not worth telling
+        return phrase if abs(miles - expected) >= MILES_CHANGE_NM else None
+
+    def _miles_call(self, station: Station, state: AircraftState) -> list[Response]:
+        """A call of its own when the track miles changed: "downwind extended for traffic, six four track miles
+        to touchdown". No readback."""
+        before = self.miles_said - self.miles_flown if self.miles_said is not None else None
+        if not (phrase := self._miles_changed(state)):
+            return []
+        longer = before is not None and self.miles_said > before
+        reason = "downwind extended for traffic, " if longer and self._ahead_in_sequence(state) else ""
+        return self._transmit(station, f"{self.cs}, {reason}{phrase}", state)
+
+    def _track_miles_answer(self, station: Station, state: AircraftState) -> list[Response]:
+        """"request track miles": the miles to touchdown, from Approach and also from Center."""
+        phrase = self._miles_phrase(state) if self.phase in ("climb", "enroute", "arrival", "approach", "final",
+                                                            "landing") else None
+        return [self._say(station, f"{self.cs}, {phrase}" if phrase else f"{self.cs}, track miles not available")]
+
+    def _planned_base_nm(self, state: AircraftState) -> float:
+        """Where the base turn is planned: so the intercept joins the final at the approach's first fix, farther
+        out behind an arrival ahead (the "trombone"); TROMBONE_MAX_NM at the most."""
+        _, across = vectors.frame(self.destination.runway_end(self.arrival_runway), state.lat, state.lon)
+        base = vectors.base_along_nm(self._join_nm())
+        along = base
+        if ahead := self._ahead_in_sequence(state):
+            nm, t, _ = ahead[0]
+            need = wake.approach_spacing_nm(wake.category(t.model, t.title), wake.category(self.plan.aircraft or ""))
+            along = max(along, nm + need + 1 - abs(across))
+        return min(max(TROMBONE_MAX_NM, base), along)
+
     def _base_along_nm(self, state: AircraftState) -> float:
         """How far out the base turn comes on the procedure's downwind: so the intercept joins the final at the
         approach's first fix (vectors.base_along_nm); farther when the aircraft is still high (vectors.energy_along_nm),
@@ -328,9 +430,5 @@ class TransitionMixin:
         most."""
         _, across = vectors.frame(self.destination.runway_end(self.arrival_runway), state.lat, state.lon)
         base = vectors.base_along_nm(self._join_nm())
-        along = max(base, vectors.energy_along_nm(state.alt_msl_ft - self.destination.elevation_ft, across))
-        if ahead := self._ahead_in_sequence(state):
-            nm, t, _ = ahead[0]
-            need = wake.approach_spacing_nm(wake.category(t.model, t.title), wake.category(self.plan.aircraft or ""))
-            along = max(along, nm + need + 1 - abs(across))
-        return min(max(TROMBONE_MAX_NM, base), along)
+        energy = vectors.energy_along_nm(state.alt_msl_ft - self.destination.elevation_ft, across)
+        return min(max(TROMBONE_MAX_NM, base), max(self._planned_base_nm(state), energy))

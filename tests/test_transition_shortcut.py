@@ -110,3 +110,65 @@ def test_vectored_high_in_front_out_first_never_cleared_above_the_glide_path(edd
     assert alt - eddm.elevation_ft <= join * vectors.GLIDE_FT_PER_NM, (cleared, along, alt)
     pilot.fly_until(lambda: pilot.on_localizer)
     assert pilot.where()[0] >= 10 and pilot.alt <= eddm.elevation_ft + pilot.where()[0] * vectors.GLIDE_FT_PER_NM
+
+
+# --- Milestone 12 C: the track miles to touchdown (the user: "Erstanruf + Änderung", "expect direct" with vectors)
+
+def miles(call):
+    """The number in "…, fife two track miles to touchdown"."""
+    words = call.split(", ")[-1].removesuffix(" track miles to touchdown").split()
+    return int("".join(str(["zero", "one", "two", "tree", "four", "fife", "six", "seven", "eight", "niner"].index(w))
+                       for w in words))
+
+
+def test_the_first_call_says_the_track_miles_and_a_direct_says_them_again(eddh, eddm):
+    pilot = fly(eddh, eddm, 25000, back_nm=20)
+    first = pilot.calls[0][0]
+    assert first.endswith(" track miles to touchdown") and miles(first) > 80  # the whole way round
+    pilot.fly_until(lambda: pilot.approach_cleared)
+    [direct] = [c for c, *_ in pilot.calls if "proceed direct" in c]
+    assert direct.endswith(" track miles to touchdown") and miles(direct) < miles(first) - 10, direct
+    # Nothing else: the miles said again only when Approach's plan changes them by 10 nm or more
+    assert sum(c.endswith("track miles to touchdown") for c, *_ in pilot.calls) == 2
+
+
+def test_a_smaller_change_is_not_told_and_not_told_later_either(eddh, eddm):
+    pilot = fly(eddh, eddm, 25000, back_nm=8)
+    pilot.fly_until(lambda: pilot.approach_cleared)
+    [direct] = [c for c, *_ in pilot.calls if "proceed direct" in c]
+    assert not direct.endswith(" track miles to touchdown")  # less than 10 nm shorter: not worth a word
+    assert sum(c.endswith("track miles to touchdown") for c, *_ in pilot.calls) == 1  # only the first call
+
+
+def test_with_vectors_expect_direct_to_the_approach_s_first_fix(eddh, eddm):
+    end = eddm.runway_end("26R")
+    p = procedures_26r(eddm)
+    s, _ = arriving_26r(eddh, eddm, p)
+    pilot = Pilot(s, eddm, vectors.point(end, -10, 12), [vectors.point(end, -25, 12)], 8000)  # west and north
+    pilot.check_in("Munich Approach, Lufthansa 4AB, 8000 feet")
+    first = pilot.calls[0][0]
+    assert ", vectors ILS approach runway two six right, expect direct Delta Mike four tree eight, " in first, first
+    assert 40 < miles(first) < 70  # round to the downwind east of the field, the base and the final
+
+
+def test_a_longer_downwind_for_traffic_is_told(eddh, eddm):
+    pilot = fly(eddh, eddm, 10000)
+    s = pilot.s
+    pilot.fly_until(lambda: s.atc.vector_leg == "downwind")
+    ahead = SimpleNamespace(model="A320", title="", object_id=7, callsign="EWG12", airline="Eurowings")
+    s.atc._ahead_in_sequence = lambda state: [(30.0, ahead, "final")]  # 30 track miles ahead: base 25 nm out
+    pilot.fly(10)
+    [extended] = [c for c, *_ in pilot.calls if "extended" in c]
+    assert extended.startswith(f"{CS_SPOKEN}, downwind extended for traffic, ") and miles(extended) > 30
+
+
+def test_request_track_miles(eddh, eddm):
+    for text in ("Munich Approach, Lufthansa 4AB, request track miles", "how many track miles, Lufthansa 4AB",
+                 "Lufthansa 4AB, say miles to touchdown"):
+        assert parse(text, "DLH4AB").kind == "request_track_miles", text
+    pilot = fly(eddh, eddm, 10000)
+    [answer] = pilot.s.say(118830, "Munich Approach, Lufthansa 4AB, request track miles")[-1:]
+    assert answer.startswith(f"{CS_SPOKEN}, ") and 40 < miles(answer) < 70, answer
+
+
+CS_SPOKEN = "Lufthansa four Alfa Bravo"

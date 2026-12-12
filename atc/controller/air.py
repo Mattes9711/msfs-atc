@@ -303,17 +303,23 @@ class AirMixin:
         top = max(state.alt_msl_ft, self.plan.cruise_ft or 0)
         return max(0.0, top - DESCENT_ALTITUDE_FT) / 1000 * 3 + DESCENT_MARGIN_NM
 
-    def _join_nm(self) -> float:
-        """How far out the vectors bring the aircraft onto the final: the published approach's intermediate fix,
-        where the approach begins as the FMS flies it (EDDM ILS 08R: DM441 16.9 nm, at or above 5000 ft; EDDH ILS
-        23: HHW13 13 nm). Without approach data vectors.ESTABLISHED_BY_NM."""
+    def _join_fix(self):
+        """The published approach's first fix (an IF with a position), where the vectors join the final; None
+        without approach data."""
         if self.procedures is None or self.destination is None or not self.arrival_runway:
-            return vectors.ESTABLISHED_BY_NM
+            return None
         arrival = self._expected_arrival()
         approach = (arrival.approach if arrival and arrival.runway == self.arrival_runway and arrival.approach
                     else self.procedures.approach(self.arrival_runway))
         first = approach.legs[0] if approach and approach.legs else None
-        if first is None or first.path != "IF" or first.lat is None:
+        return first if first is not None and first.path == "IF" and first.lat is not None else None
+
+    def _join_nm(self) -> float:
+        """How far out the vectors bring the aircraft onto the final: the published approach's intermediate fix,
+        where the approach begins as the FMS flies it (EDDM ILS 08R: DM441 16.9 nm, at or above 5000 ft; EDDH ILS
+        23: HHW13 13 nm). Without approach data vectors.ESTABLISHED_BY_NM."""
+        first = self._join_fix()
+        if first is None:
             return vectors.ESTABLISHED_BY_NM
         along, across = vectors.frame(self.destination.runway_end(self.arrival_runway), first.lat, first.lon)
         return along if abs(across) <= JOIN_ACROSS_NM and JOIN_MIN_NM <= along <= JOIN_MAX_NM             else vectors.ESTABLISHED_BY_NM
@@ -474,7 +480,8 @@ class AirMixin:
         self._set_pending(items, station.key)
         approach_type = "ILS" if end.ils else "RNAV"
         return [self._say(station, f"{self.cs}, {station.name}, " + rb.instruction_text(items) +
-                          f", vectors {approach_type} approach runway {spoken.runway(end.name)}")]
+                          f", vectors {approach_type} approach runway {spoken.runway(end.name)}"
+                          + self._miles_text(state, expect=True))]
 
     def _own_vectors(self, state: AircraftState) -> list[Response]:
         """The Tower that also works the approach, after a go-around: the vectors a check-in would have started,
@@ -520,7 +527,7 @@ class AirMixin:
             # The transition's downwind: only the base turn, later with traffic ahead (Milestone 10 E)
             if along >= self._base_along_nm(state) - vectors.BASE_TURN_LEAD_NM:
                 return self._base_turn(station, state, end, across, now)
-            return []
+            return self._miles_call(station, state)
         if self.vector_leg == "downwind":
             # Farther out while still high (Milestone 12 B: never cleared above the glide path) or behind traffic
             base_nm = self._base_along_nm(state)
@@ -541,7 +548,7 @@ class AirMixin:
             near = distance_nm(state.lat, state.lon, *base) <= vectors.CORRECT_NEAR_NM
             if off >= vectors.CORRECT_DEG and waited and not near:
                 return self._give_vector(station, state, bearing_deg(state.lat, state.lon, *base), now)
-        return []
+        return self._miles_call(station, state)
 
     def _base_turn(self, station: Station, state: AircraftState, end, across: float, now: float | None):
         """The base turn, or, from a downwind close beside the centreline, the intercept heading and the approach

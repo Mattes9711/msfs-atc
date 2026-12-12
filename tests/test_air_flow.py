@@ -56,7 +56,7 @@ def test_full_flight_to_the_gate(s, eddm):
     [approach] = s.say(MUNICH_APPROACH, "Munich Approach, Lufthansa 4AB, descending flight level 100")
     assert approach == ("Lufthansa four Alfa Bravo, Munich Approach, descend altitude four thousand fife hundred feet, "
                         "QNH one zero one niner, speed two two zero knots, fly heading one niner zero, "
-                        f"vectors ILS approach runway {rwy}")
+                        f"vectors ILS approach runway {rwy}, fife tree track miles to touchdown")
     assert confirmed(s.say(MUNICH_APPROACH, "descend 4500 feet, QNH 1019, speed 220 knots, heading 190, Lufthansa 4AB"))
     s.sim.on_final(eddm, eddm.runway_end(s.atc.arrival_runway), 10)  # practice mode's /final 10: on the centreline
     assert s.tick() == [f"Lufthansa four Alfa Bravo, cleared ILS approach runway {rwy}, speed one eight zero knots"]

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 KINDS = (
     "request_clearance", "request_pushback", "request_taxi", "request_descent", "request_other",
-    "ready_departure", "holding_short", "request_line_up", "request_wind", "request_level", "request_direct", "request_qnh", "request_weather", "unable",
+    "ready_departure", "holding_short", "request_line_up", "request_wind", "request_level", "request_direct", "request_qnh", "request_track_miles", "request_weather", "unable",
     "confirm", "going_around", "vacated", "checkin", "readback", "acknowledge",
     "leaving_frequency", "inbound", "on_final", "circuit_report",  # calls at a small field (Milestone 9 B, C)
     "point_report",  # over a visual reporting point, or leaving the control zone (Milestone 9 E)

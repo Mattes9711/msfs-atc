@@ -321,6 +321,8 @@ def classify(t: str, items: dict) -> str:
         return "confirm"
     if re.search(r"\b(?:say|request|what is the) (?:the )?(?:qnh|altimeter)\b", t):
         return "request_qnh"
+    if re.search(r"\btrack ?miles\b|\bmiles to (?:touchdown|go)\b", t):  # "request track miles" (Milestone 12 C)
+        return "request_track_miles"
     if re.search(r"\bready to copy\b", t):  # ready to receive the clearance
         return "request_clearance"
     # At a runway crossing (or the departure runway): "holding short runway 05", "ready to cross runway 05",
