@@ -60,7 +60,8 @@ def test_the_settings_api(server, tmp_path):  # noqa: F811
 def test_the_theme_reaches_the_window(server, tmp_path):  # noqa: F811
     app, base = server
     app.settings_path = tmp_path / "settings.toml"
-    assert json.loads(get(base + "/api/state")[2])["ui"] == {"theme": "system"}  # as Windows is set
-    assert post(base + "/api/settings", {"values": {"ui.theme": "dark"}})[0] == 200
-    assert json.loads(get(base + "/api/state")[2])["ui"] == {"theme": "dark"}
-    assert "[ui]" in app.settings_path.read_text(encoding="utf-8") and load_config(app.settings_path).ui.theme == "dark"
+    assert json.loads(get(base + "/api/state")[2])["ui"] == {"theme": "system", "say_hint": True}  # as Windows is set
+    assert post(base + "/api/settings", {"values": {"ui.theme": "dark", "ui.say_hint": False}})[0] == 200
+    assert json.loads(get(base + "/api/state")[2])["ui"] == {"theme": "dark", "say_hint": False}  # speak freely
+    saved = load_config(app.settings_path)
+    assert "[ui]" in app.settings_path.read_text(encoding="utf-8") and (saved.ui.theme, saved.ui.say_hint) == ("dark", False)

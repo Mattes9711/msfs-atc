@@ -43,7 +43,7 @@ applyTheme();
 
 function showStatus(s) {
   if (!s) return;
-  if (s.ui) applyTheme(s.ui.theme);
+  if (s.ui) { applyTheme(s.ui.theme); $("ov").classList.toggle("free", s.ui.say_hint === false); }
   setFreq("com", freq(s.com1_khz));
   text("tuned", s.tuned || (s.on_frequency === false ? "no station" : ""));
   $("next").hidden = !s.next;

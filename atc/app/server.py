@@ -258,8 +258,9 @@ class App:
                 "overlay_compact": self.overlay is not None and self.overlay.compact, "ui": self.ui()}
 
     def ui(self) -> dict:
-        """How the window and the overlay look (O7): the theme, "system" following Windows."""
-        return {"theme": self.config.ui.theme}
+        """How the window and the overlay look (O7): the theme, "system" following Windows; and whether they show
+        what to say next (off: the pilot speaks freely)."""
+        return {"theme": self.config.ui.theme, "say_hint": self.config.ui.say_hint}
 
     def set_overlay(self, visible: bool | None = None, compact: bool | None = None) -> dict:
         """The overlay's ×, its compact button and the Overlay chip: shown during a flight or not, all of it or only

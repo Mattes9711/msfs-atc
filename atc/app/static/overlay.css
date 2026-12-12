@@ -82,6 +82,13 @@ p, dl, dd { margin: 0; }
 .tent { color: var(--ink-3); }
 
 .ov.compact .ov-cells, .ov.compact .ov-atc { display: none; }
+/* Speaking freely (Settings: what to say off): the say line only while you speak, the last call gets its room */
+.ov.free .ov-say:not(.hearing) { display: none; }
+.ov.free .ov-atc { flex: 1; min-height: 0; }
+.ov.free .ov-atc p { -webkit-line-clamp: 6; }
+.ov.compact.free .ov-atc { display: flex; border-top: 1px solid var(--line); }
+.ov.compact.free .ov-atc p { -webkit-line-clamp: 2; }
+.ov.compact.free:has(.ov-say.hearing) .ov-atc { display: none; }
 .ov.compact .ov-top { border-bottom: 0; }
 .ov.warn .ov-atc { background: var(--warn-bg); }
 .ov.warn .ov-atc .key, .ov.warn .ov-atc p { color: var(--warn); }

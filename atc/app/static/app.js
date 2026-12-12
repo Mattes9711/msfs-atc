@@ -58,7 +58,7 @@ function show(state) {
     screenBeforeSettings = running ? "flight" : "setup";  // shown when the settings are closed
   }
   const p = state.plan;
-  if (state.ui) applyTheme(state.ui.theme);
+  if (state.ui) { applyTheme(state.ui.theme); sayHint = state.ui.say_hint !== false; }
   document.body.classList.toggle("running", running);
   for (const id of ["phases", "values", "field"]) $(id).hidden = !running;
   if (!running) {
@@ -109,6 +109,7 @@ function showStatus(s) {
   status = s;
   if (!s) return;
   callsign = s.callsign || callsign;
+  if (s.ui) sayHint = s.ui.say_hint !== false;
   showFreq($("st-com"), s.com1_khz);
   text("st-tuned", s.tuned || (s.on_frequency === false ? "No station on this frequency" : ""));
   $("next-com").hidden = !s.next;
@@ -208,6 +209,7 @@ function showBanner() {
 // --- suggested next call --------------------------------------------------------------------------------------
 
 let suggested = "";
+let sayHint = true;  // off in Settings: no say bar, the pilot speaks freely
 
 function putInTextBox(value) {  // a suggestion is never sent by itself: the pilot says it, or sends it
   const input = $("say-input");
@@ -216,7 +218,7 @@ function putInTextBox(value) {  // a suggestion is never sent by itself: the pil
 }
 
 function showSuggestion(s) {
-  const next = s && s.suggestion;
+  const next = sayHint && s && s.suggestion;
   $("next").hidden = !next;
   if (!next) return;
   text("next-title", next.title === "Read back" ? "Read back" : next.station ? `Say · ${next.station}` : "Say");
@@ -1475,6 +1477,8 @@ async function saveSettings() {
   try {
     fillSettings(await api("/api/settings", { values }));
     applyTheme(values["ui.theme"]);
+    sayHint = values["ui.say_hint"];
+    showSuggestion(status);
     text("settings-status", "Saved. Used from the next flight; the sound mixer and the look at once.");
   } catch (error) {
     $("settings-status").className = "error";

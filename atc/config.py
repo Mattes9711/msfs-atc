@@ -75,6 +75,8 @@ class TtsConfig:
 @dataclass
 class UiConfig:
     theme: str = "system"  # the window and the overlay: "system" (as Windows is set), "light" or "dark" (O7)
+    # The say bar and the overlay's say line with the call that is due; off to speak freely (the user, 2026-12-12)
+    say_hint: bool = True
 
 
 @dataclass

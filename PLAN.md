@@ -1528,16 +1528,19 @@ O6. **New design after the user's sketch "MSFS ATC, neues Design"** (2026-11-26,
     words already settled, never changes again; the rest stays tentative in grey. `/api/live` gives `settled`, the
     number of characters at the start of `text` that are fixed. Not yet, from the sketch: live passes every
     0.3-0.4 s over only the audio after the last settled word; a streaming model (sherpa-onnx) for the live text.
-O7. **Classic design: "Desktop-App", light and dark** (2026-12-12, the user picked it from four classic directions on
+O7. ✅ **Classic design: "Desktop-App", light and dark** (2026-12-12, the user picked it from four classic directions on
     the sketch canvas "MSFS ATC klassisches Design": cockpit, flight strips, radar scope, desktop app; then "Jo das
     ist super" to the reworked version). Grey window, white bordered groups with a header row (Radio, Clearance, the
     field's frequencies, Radio log, Taxi chart, Taxi brief), one blue accent for "your turn"; dark: anthracite with a
     lighter blue. 4 px grid, weights 400/500, sentence case, no gradients or glows. Fonts Source Sans 3 and Source
     Code Pro (Adobe, SIL OFL 1.1, from github.com/google/fonts) replace Atkinson Hyperlegible; the old B612 and
-    Atkinson files went to the recycle bin (the user's yes). Light or dark follows Windows, Settings can fix one.
-    Steps, each with a commit: fonts; colours and the theme setting; the grouped window; the overlay; then
-    **a setting to switch the say suggestion off** (the user, 2026-12-12: "so dass man frei sprechen kann"): no
-    "Say …" bar in the window and no say line in the overlay, the radio stays as it is.
+    Atkinson files went to the recycle bin (the user's yes). Light or dark: Settings > General > Look, "as Windows
+    is set" by default (`ui.theme`; `data-theme` on <html>, remembered in localStorage so a start paints right
+    away; both windows load in the theme's colour, Windows' app mode read from the registry). The small map follows
+    the window, the big one keeps its own day/night chip. The overlay is square now (its window has no
+    transparency). **Speak freely** (`ui.say_hint`, the user, 2026-12-12: "so dass man frei sprechen kann"): "Show
+    what to say" off hides the say bar in the window and the overlay's say line; the overlay then shows the say line
+    only while push-to-talk is held (the live words), and the last call from ATC gets its room.
 
 ### Milestone 12 — Descent and approach as a controller plans them (planned 2026-12-12, user request)
 

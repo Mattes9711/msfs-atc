@@ -36,6 +36,7 @@ EDITABLE = {
     "traffic.livetraffic_exe": ("path", None),
     "atc.strict_readback": ("bool", None),
     "ui.theme": ("choice", THEMES),
+    "ui.say_hint": ("bool", None),
     "mixer.master": ("int", (0, 100)),
     "mixer.atc": ("int", (0, 100)),
     "mixer.traffic": ("int", (0, 100)),
