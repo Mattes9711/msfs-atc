@@ -13,11 +13,15 @@ INITIAL_CLIMB_FT = 5000
 DESCENT_FL = 100  # Center's descent: to FL100 (with the STAR); Approach then gives altitudes with the QNH
 DESCENT_ALTITUDE_FT = 5000
 DESCENT_MARGIN_NM = 15  # be down at DESCENT_ALTITUDE_FT this far from the airport
-DESCENT_LEAD_NM = 5  # the descent comes this far before the top of descent: time to read back and start down
+# Center gives the descent unasked (Milestone 12 A, the user: "man soll ihn nicht selber ansagen"), this long before
+# the top of descent at the ground speed (15 nm at 450 kt) and at least DESCENT_LEAD_NM: time to read back and set
+# the level. Coming before the top of descent it is "when ready, descend ...": the pilot starts at the FMC's point
+DESCENT_CALL_S = 120
+DESCENT_LEAD_NM = 5
+CROSSING_FL_FT = 7000  # a STAR's crossing level at or above this is said as a flight level (transition level)
 # Approach vectors: the way left is at most this much longer than straight to the field (downwind, base, intercept).
 # A long STAR loop (EDDH NOLG3P, about 45 nm) is cut short, so its track miles would give the descent far too late
 VECTOR_ALLOWANCE_NM = 15
-DESCENT_REQUEST_NM = 20  # the co-pilot offers "request descent" this far before the descent point
 APPROACH_HANDOFF_NM = 40
 TOWER_HANDOFF_NM = 12  # from the landing threshold, once established on the final
 # ... and at the latest here, established or not (the emulator at EDDB, 2026-11-19: handed over on the intercept

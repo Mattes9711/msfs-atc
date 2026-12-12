@@ -17,7 +17,7 @@ from atc.controller.vfr import COMPASS as DIRECTIONS, point_written, zone_point
 from atc.phraseology import spoken
 from atc.phraseology.airlines import TELEPHONY
 from atc.phraseology.catalog import EXAMPLE, GROUPS, PHRASES
-from atc.controller.common import DESCENT_REQUEST_NM, PHASES
+from atc.controller.common import PHASES
 
 SPOKEN_DIGIT = r"(?:zero|one|two|tree|three|four|fife|five|six|seven|eight|niner|nine)"
 # Which controller "{station}" is in each group of the phrase book
@@ -58,7 +58,9 @@ def readback_part(item: rb.Item) -> str:
     if key == "taxiways":
         return "via " + ", ".join(value)
     if key == "flight_level":
-        return f"{phrase.split()[0]} flight level {value:03d}"
+        when, verb = ("when ready ", phrase.removeprefix("when ready ")) if phrase.startswith("when ready ") \
+            else ("", phrase)
+        return f"{when}{verb.split()[0]} flight level {value:03d}"
     if key == "altitude_ft":
         if phrase.endswith("or below"):  # in a control zone (Milestone 9 E)
             return f"{value} feet or below"
@@ -104,6 +106,7 @@ def suggestion(atc) -> dict | None:
         cs = _callsign_for(atc, waiting)
         parts = [atc.readback_lead] if atc.readback_lead else []
         parts += [readback_part(i) for i in atc.pending]
+        parts += [atc.readback_tail] if atc.readback_tail else []
         return {"title": "Read back", "text": ", ".join(parts) + f", {cs}",
                 "station": waiting.name, "khz": waiting.freq.khz}
     if field := atc.crossing_ahead():
@@ -134,9 +137,6 @@ def suggestion(atc) -> dict | None:
         if phase == "vacating":
             return call("Request taxi", "request taxi to the gate")
         return call("Check in", "with you")
-    if (phase in ("climb", "enroute") and not atc.descent_given and state and atc.destination
-            and atc.descent_due_in_nm(state) <= DESCENT_REQUEST_NM):
-        return call("Request descent", "request descent")  # the FMC's top of descent may come first
     if phase == "clearance":
         letter = spoken.ALPHABET[atc.atis.letter].lower()
         to = atc.destination.name if atc.destination else atc.plan.destination

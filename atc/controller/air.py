@@ -18,7 +18,8 @@ from atc.sim.base import AircraftState
 from atc.units import format_khz
 from atc.controller.common import (APPROACH_SPEED_KT, CENTER_HANDOFF_FT, CENTER_HANDOFF_NM, CLOSE_PARALLEL_M,
                                    CLOSING_KT, DEPARTURE_CEILING_FL, DESCENT_CHECK_S, DESCENDING_FT,
-                                   LEVEL_REACHED_FT, DESCENT_ALTITUDE_FT, DESCENT_FL, DESCENT_LEAD_NM,
+                                   LEVEL_REACHED_FT, DESCENT_ALTITUDE_FT, DESCENT_CALL_S, DESCENT_FL, DESCENT_LEAD_NM,
+                                   CROSSING_FL_FT,
                                    VECTOR_ALLOWANCE_NM,
                                    DESCENT_MARGIN_NM, DIRECT_MAX_NM, FINAL_CONE_DEG, FINAL_CONE_NM, FINAL_FIX_NM,
                                    FINAL_SPEED_KT, GAP_SHRINK_NM, INTERCEPT_ANGLE, JOIN_ACROSS_NM, JOIN_MAX_NM,
@@ -267,28 +268,38 @@ class AirMixin:
                     if on_route else None)
         return path_to_go_nm(legs, end, state.lat, state.lon, to_first, self._join_nm())
 
-    def descent_due_in_nm(self, state: AircraftState) -> float:
-        """How far ahead the descent point is (<= 0: due now). For the airport the way left as Approach vectors it
-        (_path_to_go_nm); for the STAR's constraints the planned track, as the fixes before them are flown."""
+    def top_of_descent_in_nm(self, state: AircraftState) -> float:
+        """How far ahead the top of descent is (<= 0: there or past). For the airport the way left as Approach
+        vectors it (_path_to_go_nm); for the STAR's constraints the planned track, as the fixes before them are
+        flown."""
         return min(self._path_to_go_nm(state) - self._airport_descent_nm(state),
                    self._track_to_go_nm(state) - self._constraint_descent_nm(state))
+
+    def descent_due_in_nm(self, state: AircraftState) -> float:
+        """How far ahead Center gives the descent (<= 0: due now): DESCENT_CALL_S before the top of descent at the
+        ground speed, at least DESCENT_LEAD_NM (Milestone 12 A)."""
+        return self.top_of_descent_in_nm(state) - self._descent_call_nm(state)
+
+    @staticmethod
+    def _descent_call_nm(state: AircraftState) -> float:
+        return max(DESCENT_LEAD_NM, state.ground_speed_kt * DESCENT_CALL_S / 3600)
 
     def _top_of_descent_nm(self, state: AircraftState) -> float:
         """Track miles to go at which the descent is given at the latest, for the airport or the STAR's constraints
         (what a direct-to must leave, _shortcut)."""
-        return max(self._airport_descent_nm(state), self._constraint_descent_nm(state))
+        return max(self._airport_descent_nm(state) + DESCENT_LEAD_NM, self._constraint_descent_nm(state))
 
     def _airport_descent_nm(self, state: AircraftState) -> float:
-        """Miles to go at which the descent is given for the airport: DESCENT_LEAD_NM before the top of descent.
-        With SimBrief's TOD (what the FMC plans): its track miles to go, moved 3 nm earlier per 1000 ft the aircraft
-        cruises above the level SimBrief plans there (after a step descent lower than the cruise level). Without it
-        the 3-in-1 rule: 3 nm per 1000 ft to lose, plus a margin to be down before the approach."""
+        """Miles to go at the top of descent for the airport. With SimBrief's TOD (what the FMC plans): its track
+        miles to go, moved 3 nm earlier per 1000 ft the aircraft cruises above the level SimBrief plans there (after
+        a step descent lower than the cruise level). Without it the 3-in-1 rule: 3 nm per 1000 ft to lose, plus a
+        margin to be down before the approach."""
         if self.plan.tod is not None:
             planned = self.plan.tod_ft or self.plan.cruise_ft
             top = max(state.alt_msl_ft, planned or 0)  # already lower: the point must not move back
             tod = track_to_go_nm(self.plan.waypoints, (self.destination.lat, self.destination.lon), *self.plan.tod)
             above = (top - (planned or top)) / 1000 * 3
-            return max(0.0, tod + above) + DESCENT_LEAD_NM
+            return max(0.0, tod + above)
         top = max(state.alt_msl_ft, self.plan.cruise_ft or 0)
         return max(0.0, top - DESCENT_ALTITUDE_FT) / 1000 * 3 + DESCENT_MARGIN_NM
 
@@ -320,7 +331,9 @@ class AirMixin:
 
     def _constraint_descent_nm(self, state: AircraftState) -> float:
         """Track miles to go at which the descent must come to meet the STAR's "at or below" constraints (Milestone
-        10 D: LANDU at or below FL100), by the 3-in-1 rule from the level flown now, plus DESCENT_LEAD_NM."""
+        10 D: LANDU at or below FL100), by the 3-in-1 rule from the level flown now, plus DESCENT_LEAD_NM for the
+        turns cut short and the slowing down on the way (the emulator, 2026-12-12: from the exact point LANDU came
+        1000 ft high)."""
         arrival = self._expected_arrival()
         if arrival is None or arrival.star is None:
             return 0.0
@@ -338,25 +351,49 @@ class AirMixin:
         return min(DESCENT_FL * 100, first.ceiling_ft // 100 * 100)
 
     def _descent(self, station: Station | None, state: AircraftState) -> list[Response]:
+        """Center's descent, unasked in time (Milestone 12 A) or when asked: the level, "when ready" while the top
+        of descent is still ahead (the pilot starts at the FMC's point), the STAR's first fix as a crossing
+        restriction when it limits the level, the STAR and the approach to expect."""
         if self.descent_given or self.destination is None or station is None:
             return [self._say(station, f"{self.cs}, roger")] if station else []
         self.descent_given = True
+        self.descent_when_ready = False
         # The landing runway is fixed now, with the STAR and the approach that fit it (Milestone 10 B)
         self.arrival = plan_arrival(self.destination, self.arrival_runway, self.plan, self.procedures)
         star = spoken_arrival(self.arrival, self.plan)
         level_ft = self._descent_level_ft()
+        crossing = written = None
         if state.alt_msl_ft > level_ft + 1000 and level_ft > DESCENT_ALTITUDE_FT:
             # In steps: Center to FL100 (and the arrival route); Approach gives the altitude and the QNH
-            items = [rb.level(level_ft // 100, "descend")]
+            self.descent_when_ready = self.top_of_descent_in_nm(state) > DESCENT_LEAD_NM
+            items = [rb.level(level_ft // 100, "when ready descend" if self.descent_when_ready else "descend")]
+            crossing, written = self._crossing_restriction(level_ft, state) or (None, None)
         else:
             items = [rb.altitude(DESCENT_ALTITUDE_FT, self._verb(DESCENT_ALTITUDE_FT, state))]
             if self.destination_metar and self.destination_metar.qnh_hpa:
                 items.append(rb.qnh(self.destination_metar.qnh_hpa))
-        self._set_pending(items, station.key)
-        # The STAR is said, but not a readback item yet: whisper writes procedure names too differently to compare
-        text = ", ".join([rb.instruction_text(items), *([f"cleared {star}"] if star else []),
+        # The crossing and the STAR are said, but not readback items: whisper writes fix and procedure names too
+        # differently to compare. The crossing is in the suggested readback, as a pilot reads it back
+        self._set_pending(items, station.key, tail=written)
+        text = ", ".join([rb.instruction_text(items), *([crossing] if crossing else []),
+                          *([f"cleared {star}"] if star else []),
                           f"expect {self.arrival.approach_kind} approach runway {spoken.runway(self.arrival_runway)}"])
         return self._transmit(station, f"{self.cs}, {text}", state)
+
+    def _crossing_restriction(self, level_ft: int, state: AircraftState) -> tuple[str, str] | None:
+        """("cross LANDU at or below flight level one hundred", as the pilot writes it: "... flight level 100"): the
+        STAR's first fix when its "at or below" is the level Center descends to, and the fix is still ahead."""
+        arrival = self.arrival
+        first = arrival.star.legs[0] if arrival and arrival.star and arrival.star.legs else None
+        if first is None or first.lat is None or not first.ceiling_ft or first.ceiling_ft // 100 * 100 != level_ft:
+            return None
+        if all(w.ident != first.ident for w in self._route_ahead(state)):
+            return None
+        if level_ft >= CROSSING_FL_FT:
+            said, written = spoken.flight_level(level_ft), f"flight level {level_ft // 100:03d}"
+        else:
+            said, written = f"altitude {spoken.altitude(level_ft)}", f"{level_ft} feet"
+        return f"cross {first.ident.title()} at or below {said}", f"cross {first.ident} at or below {written}"
 
     @staticmethod
     def _verb(feet: int, state: AircraftState) -> str:
@@ -367,7 +404,7 @@ class AirMixin:
     def _watch_descent(self, item: rb.Item) -> None:
         """A level or altitude given: a descent is watched until the aircraft is there, a climb ends the watch."""
         feet = item.value * 100 if item.key == "flight_level" else item.value
-        if item.phrase.startswith("descend "):
+        if item.phrase.removeprefix("when ready ").startswith("descend "):
             if self.descent_watch is None or self.descent_watch[0] != feet:
                 self.descent_watch = (feet, item, None, False)
         elif item.phrase.startswith("climb "):
@@ -382,6 +419,9 @@ class AirMixin:
         if state.alt_msl_ft <= feet + LEVEL_REACHED_FT:
             self.descent_watch = None
             return []
+        if self.descent_when_ready and self.top_of_descent_in_nm(state) > 0:
+            self.descent_watch = (feet, item, None, asked)  # "when ready": the time runs from the top of descent
+            return []
         if since is None or since[1] - state.alt_msl_ft >= DESCENDING_FT:
             self.descent_watch = (feet, item, (now, state.alt_msl_ft), asked)
             return []
@@ -389,7 +429,8 @@ class AirMixin:
         if asked or now - since[0] < DESCENT_CHECK_S or station is None:
             return []
         self.descent_watch = (feet, item, since, True)
-        confirm = rb.Item(item.key, item.value, "confirm descending " + item.phrase.removeprefix("descend "))
+        confirm = rb.Item(item.key, item.value,
+                          "confirm descending " + item.phrase.removeprefix("when ready ").removeprefix("descend "))
         self._set_pending([confirm], station.key)
         return self._transmit(station, f"{self.cs}, {confirm.phrase}", state)
 

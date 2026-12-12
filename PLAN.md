@@ -1558,9 +1558,16 @@ The user: the descent and the approach can be "besser, genauer und realistischer
 - The STAR's first fix (LANDU at or below FL100) is never said as a crossing restriction, nor checked.
 
 Parts (each with tests, a commit and a targeted emulator flight; details asked first):
-A. **Center gives the descent in time, unasked** (the user, 2026-12-12: "man soll ihn nicht selber ansagen"): no
-   "request descent" suggestion; Center calls 2-3 minutes before the top of descent, "when ready, descend …" when it
-   comes well before it, with "cross LANDU at or below flight level one hundred" from the STAR's constraint.
+A. ✅ **Center gives the descent in time, unasked** (the user, 2026-12-12: "man soll ihn nicht selber ansagen"): no
+   "request descent" suggestion any more; Center calls DESCENT_CALL_S = 2 minutes before the top of descent at the
+   ground speed (15 nm at 450 kt, at least 5 nm), "when ready descend flight level one hundred" while the top of
+   descent is more than 5 nm ahead (the pilot starts at the FMC's point; "confirm descending" only counts from
+   there), plain "descend" when later. "cross Landu at or below flight level one hundred" when the STAR's first fix
+   limits the level, in the suggested readback too (not checked: whisper writes fix names too differently). The
+   top of descent for the STAR's constraint keeps 5 nm in hand: from the exact point the emulator crossed LANDU
+   1000 ft high. The emulator pilot stays level until the top of descent "when ready". Emulator 2026-12-12:
+   EDDH-EDDM (SimBrief) descent 15 nm before the top of descent, left FL350 there, LANDU at about 9200 ft;
+   EDDM-EDDH the same; 0 findings.
 B. **The transition shortened by the energy**: Approach keeps the aircraft on the transition while it is high, and
    shortens it as far as height, speed and traffic allow with a direct to a later fix of the same transition (one
    the FMC has) or an early base turn; never cleared for the approach above the glide path.

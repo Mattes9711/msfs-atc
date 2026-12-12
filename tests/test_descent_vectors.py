@@ -4,8 +4,8 @@ NOLG3P leads past Hamburg, about 30 nm north-east and back. SimBrief's top of de
 from the field in a straight line at FL320; Approach then vectored straight in and the aircraft was still at FL220
 12 nm out. Now the descent is measured on the way Approach really leaves: at most VECTOR_ALLOWANCE_NM more than
 straight to the field. Here the same in Munich: the route to LANDU, then a loop 45 nm north-east and back to MIQ,
-with SimBrief's top of descent at LANDU (84 track miles out, 24 nm straight). And the co-pilot offers
-"request descent" when the descent point is near, so the pilot is never left with "nothing to call".
+with SimBrief's top of descent at LANDU (84 track miles out, 24 nm straight). Center calls by itself (Milestone 12
+A): there is no "request descent" to offer.
 """
 from dataclasses import replace
 
@@ -14,6 +14,7 @@ from atc.controller.suggest import suggestion
 from tests.test_descent import MUNICH, cruising, point
 from tests.test_enroute import CS, SIMBRIEF
 
+# At LULAR the top of descent on the shorter way is already behind: "descend" now, not "when ready"
 DESCENT = f"{CS}, descend flight level one hundred, cleared Landu two Alfa arrival, expect ILS approach runway zero eight right"
 
 
@@ -46,23 +47,22 @@ def test_but_not_far_too_early(eddh, eddm):
 
 
 def test_without_a_loop_the_track_miles_still_count(eddh, eddm):
-    """The plain LAND2A goes almost straight in: its track miles are less than straight + the allowance at LULAR,
+    """The plain LAND2A goes almost straight in: its track miles are less than straight + the allowance at ARMUT,
     so the descent still comes only shortly before SimBrief's top of descent (tests/test_descent.py)."""
-    s = cruising(eddh, eddm, "LULAR")
+    s = cruising(eddh, eddm, "ARMUT")
     state = s.sim.read()
     assert s.atc._path_to_go_nm(state) < s.atc._track_to_go_nm(state)
     assert s.tick() == []
 
 
-def test_the_co_pilot_offers_request_descent_when_the_point_is_near(eddh, eddm):
-    s = looping(eddh, eddm, "ABERU")  # 30 nm before the descent point
+def test_nothing_to_ask_center_calls_by_itself(eddh, eddm):
+    """Before Milestone 12 A the co-pilot offered "request descent" 20 nm before the point; the user: the descent
+    is ATC's to give, in time, unasked."""
+    s = looping(eddh, eddm, "ABERU")
     s.atc.state = s.sim.read()
-    assert suggestion(s.atc) is None
-    s = looping(eddh, eddm, "ARMUT")  # 11 nm before it
-    s.atc.state = s.sim.read()
-    offer = suggestion(s.atc)
-    assert (offer["title"], offer["text"]) == ("Request descent", "Hamburg Approach, Lufthansa 4AB, request descent")
-    assert s.say(offer["khz"], offer["text"]) == [DESCENT]
+    assert suggestion(s.atc) is None and s.tick() == []
+    s = looping(eddh, eddm, "LULAR")
+    assert s.tick() == [DESCENT]
     s.atc.state = s.sim.read()
     assert suggestion(s.atc)["title"] == "Read back"
 

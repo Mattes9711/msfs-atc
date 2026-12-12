@@ -461,6 +461,9 @@ class Pilot:
         speed = self._target_speed(alt, agl, along if self.loc else None)
         gs = gs + max(-ACCEL_KT_S * dt, min(ACCEL_KT_S * dt, speed - gs))
         target = self._target_alt(alt, along)
+        if target < alt and atc.descent_when_ready and atc.phase in ("climb", "enroute") \
+                and atc.top_of_descent_in_nm(s) > 0:
+            target = alt  # "when ready, descend": down at the FMC's top of descent, as a pilot does (Milestone 12 A)
         if target > alt:
             fpm = VFR_CLIMB_FPM if self.small else 3000 if alt < 10000 else 2200 if alt < 25000 else 1500
             alt = min(target, alt + fpm * dt / 60)
@@ -759,6 +762,7 @@ class Emulator:
         self.last_change, self.last_key = 0.0, None
         self.glide_done: set[int] = set()
         self.descent_at: str | None = None
+        self.down_at: str | None = None  # where the aircraft left its level after the descent
 
     def find(self, text: str) -> None:
         self.report.findings.append(Finding(self.t[0], text))
@@ -800,6 +804,8 @@ class Emulator:
             self.find("landed without being established on the localizer")
         if self.descent_at is not None:
             self.report.checks.append(self.descent_at)
+        if self.down_at is not None:
+            self.report.checks.append(self.down_at)
         return self.report
 
     def _events(self) -> None:
@@ -845,7 +851,14 @@ class Emulator:
             return True
         if self.descent_at is None and atc.descent_given and atc.destination:
             to_go = distance_nm(s.lat, s.lon, atc.destination.lat, atc.destination.lon)
-            self.descent_at = f"descent given {to_go:.0f} nm from {atc.destination.ident} at {s.alt_msl_ft:.0f} ft"
+            when = (f", when ready, top of descent {atc.top_of_descent_in_nm(s):.0f} nm ahead"
+                    if atc.descent_when_ready else "")
+            self.descent_at = (f"descent given {to_go:.0f} nm from {atc.destination.ident} at {s.alt_msl_ft:.0f} ft"
+                               f"{when}")
+            self.level_at_descent = s.alt_msl_ft
+        if self.descent_at is not None and self.down_at is None and s.alt_msl_ft < self.level_at_descent - 300:
+            to_go = distance_nm(s.lat, s.lon, atc.destination.lat, atc.destination.lon)
+            self.down_at = f"left {self.level_at_descent:.0f} ft {to_go:.0f} nm from {atc.destination.ident}"
         if not atc.copilot_on:
             self.find("the co-pilot gave the radio back")
             return True

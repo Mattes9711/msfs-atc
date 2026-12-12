@@ -61,8 +61,8 @@ PILOT> /com 132.600
 PILOT> South Upper Radar, Lufthansa 4AB, with you, flight level 350
        (understood: checkin, callsign DLH4AB (yours), flight_level=350)
 ATC:   Lufthansa four Alfa Bravo, South Upper Radar, identified
-       (flew to 219 nm, 34900 ft)
-ATC:   Lufthansa four Alfa Bravo, descend flight level one hundred, expect ILS approach runway zero eight right
+       (flew to 205 nm, 35000 ft)
+ATC:   Lufthansa four Alfa Bravo, when ready descend flight level one hundred, expect ILS approach runway zero eight right
 PILOT> descend flight level 100, Lufthansa 4AB
        (understood: readback, callsign DLH4AB (yours), flight_level=100)
        (readback correct)

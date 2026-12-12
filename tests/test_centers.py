@@ -168,9 +168,10 @@ def test_full_flight_through_the_center_sectors(eddh, eddm):
     assert next_call(s, 71, 200) == (162, [contact("South Upper Radar", SOUTH_UPPER)])
     s.say(SOUTH_UPPER, "South Upper Radar, Lufthansa 4AB, with you, flight level 350")
 
-    # Top of descent: the Center in charge gives it
-    assert next_call(s, 163, 240) == (219, [f"{CS}, descend flight level one hundred, expect ILS approach runway zero eight right"])
-    assert confirmed(s.say(SOUTH_UPPER, "descend flight level 100, Lufthansa 4AB"))
+    # Two minutes before the top of descent: the Center in charge gives it (Milestone 12 A)
+    assert next_call(s, 163, 240) == (205, [f"{CS}, when ready descend flight level one hundred, expect ILS approach "
+                                            "runway zero eight right"])
+    assert confirmed(s.say(SOUTH_UPPER, "when ready descend flight level 100, Lufthansa 4AB"))
     # Descending through FL245: same area, lower sector
     assert next_call(s, 220, 280) == (251, [contact("South Radar", SOUTH)])
     assert s.sim.read().alt_msl_ft < 24500
@@ -250,5 +251,6 @@ def test_placeholder_sector_after_a_real_one_keeps_the_current_center(eddh, eddm
 
 def test_without_sectors_departure_keeps_the_aircraft(eddh, eddm):
     s = airborne(eddh, eddm, CenterSectors())
-    assert next_call(s, 3, 240) == (219, [f"{CS}, descend flight level one hundred, expect ILS approach runway zero eight right"])
+    assert next_call(s, 3, 240) == (205, [f"{CS}, when ready descend flight level one hundred, expect ILS approach "
+                                          "runway zero eight right"])
     assert s.atc.phase == "climb"
