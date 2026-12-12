@@ -6,14 +6,14 @@
    of the active leg on a navigation display: magenta means "your turn" (the next frequency, the call that is due,
    transmitting, the edge of the active strip). Orange is only for warnings (stop, go around). Everything else is
    slate and three inks; hierarchy comes from size and brightness, weights 400 and 500 only.
-   Fonts: Atkinson Hyperlegible Next and Mono (Braille Institute, made for legibility at a glance), SIL Open Font
-   License 1.1 (fonts/OFL-AtkinsonHyperlegible*.txt), bundled so the app works offline. Mono for everything you
-   read out or dial.
+   Fonts: Source Sans 3 and Source Code Pro (Adobe, the classic desktop look the user picked on 2026-12-12), SIL
+   Open Font License 1.1 (fonts/OFL-Source*.txt), bundled so the app works offline. Mono for everything you read
+   out or dial.
    Spacing on a 4px grid, one easing curve, colour transitions only, no gradients or glows, after unslop by Damir
    Sokolovsky (@heydamir), https://github.com/heydamir/unslop, CC BY 4.0. */
 
-@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext.ttf") format("truetype"); font-weight: 200 800; }
-@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("fonts/AtkinsonHyperlegibleMono.ttf") format("truetype"); font-weight: 200 800; }
+@font-face { font-family: "Source Sans 3"; src: url("fonts/SourceSans3.ttf") format("truetype"); font-weight: 200 900; }
+@font-face { font-family: "Source Code Pro"; src: url("fonts/SourceCodePro.ttf") format("truetype"); font-weight: 200 900; }
 
 :root {
   color-scheme: dark;
@@ -36,8 +36,8 @@
   --warn: #f0a04b;        /* warnings only */
   --warn-bg: #2a2219;
 
-  --font: "Atkinson Hyperlegible Next", "Segoe UI", sans-serif;
-  --mono: "Atkinson Hyperlegible Mono", "Cascadia Mono", Consolas, monospace;
+  --font: "Source Sans 3", "Segoe UI", sans-serif;
+  --mono: "Source Code Pro", Consolas, monospace;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --radius: 6px;          /* controls only; strips and rows are square */
   --stack-w: 260px;

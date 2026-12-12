@@ -48,7 +48,7 @@ The licences of the libraries it uses are in THIRD_PARTY_LICENSES.txt.
 
 Voices: Piper with the LibriTTS-R voice (CC BY 4.0); German cabin voice by Thorsten Mueller (CC0).
 Speech recognition: Whisper by OpenAI, faster-whisper by SYSTRAN (MIT).
-Fonts: Atkinson Hyperlegible Next and Mono by the Braille Institute of America (SIL Open Font License 1.1).
+Fonts: Source Sans 3 and Source Code Pro by Adobe (SIL Open Font License 1.1).
 Center sectors without Little Navmap (Germany only, data/centers_vatsim.json, CC BY-SA 4.0): made from the VATSpy
 Data Project (github.com/vatsimnetwork/vatspy-data-project) and the VATGER datahub (github.com/VATGER-Nav/datahub),
 both CC BY-SA 4.0. The roles of German airport frequencies (data/stations_vatsim.json, CC BY-SA 4.0: Delivery,

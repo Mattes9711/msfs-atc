@@ -632,7 +632,7 @@ function drawSectors(m, sectors, own) {
                         s.polygon.reduce((a, p) => a + p[1], 0) / s.polygon.length);
     if (x < 40 || y < 60 || x > m.w - 40 || y > m.h - 40) continue;
     const lines = [s.name.toUpperCase(), chartFreq(s.khz)].filter(Boolean);
-    g.font = "10px 'Atkinson Hyperlegible Next', sans-serif";
+    g.font = "10px 'Source Sans 3', sans-serif";
     const width = Math.max(...lines.map((l) => g.measureText(l).width)) + 12, height = lines.length * 13 + 6;
     if (!free(m, x - width / 2, y - height / 2, width, height)) continue;
     labelled.add(key);
@@ -643,7 +643,7 @@ function drawSectors(m, sectors, own) {
     g.textAlign = "center";
     g.fillStyle = c["ink-2"];
     g.fillText(lines[0], x, y - height / 2 + 9.5);
-    if (lines[1]) { g.font = "11px 'Atkinson Hyperlegible Next', sans-serif"; g.fillStyle = c.ink; g.fillText(lines[1], x, y + 6); }
+    if (lines[1]) { g.font = "11px 'Source Sans 3', sans-serif"; g.fillStyle = c.ink; g.fillText(lines[1], x, y + 6); }
     g.textAlign = "left";
   }
 }
@@ -667,7 +667,7 @@ function drawZones(m, zones) {  // control zones: dashed, in the colour of a tow
   g.stroke();
   g.setLineDash([]);
   if (widthNm > 120) return;
-  g.font = "10px 'Atkinson Hyperlegible Next', sans-serif";
+  g.font = "10px 'Source Sans 3', sans-serif";
   g.fillStyle = c.zone;
   for (const z of zones) {
     const top = z.polygon.reduce((a, p) => (p[0] > a[0] ? p : a));
@@ -719,7 +719,7 @@ function drawDiagram(m, a) {
     }
   }
   // Taxiway names on the taxiway, one every ~160 px along it, never on top of another label
-  g.font = "11px 'Atkinson Hyperlegible Next', sans-serif";
+  g.font = "11px 'Source Sans 3', sans-serif";
   g.textAlign = "center";
   const named = [];
   for (const [la1, lo1, la2, lo2, name, toStand] of a.taxiways || []) {
@@ -737,7 +737,7 @@ function drawDiagram(m, a) {
   }
   // Stands: their numbers, close in only
   if (widthNm <= 1.6) {
-    g.font = "9px 'Atkinson Hyperlegible Mono', monospace";
+    g.font = "9px 'Source Code Pro', monospace";
     g.fillStyle = c["ink-2"];
     for (const p of a.parking || []) {
       const [x, y] = xy(p.lat, p.lon);
@@ -779,12 +779,12 @@ function drawRunways(m, a) {
     r.ends.forEach((_, i) => {
       const s = i ? 1 : -1, [ex, ey] = i ? [x2, y2] : [x1, y1];
       const tx = ex + ux * s * 18, ty = ey + uy * s * 18;
-      g.font = "12px 'Atkinson Hyperlegible Next', sans-serif";
+      g.font = "12px 'Source Sans 3', sans-serif";
       g.fillStyle = c.ink;
       if (!free(m, tx - 14, ty - 8, 28, 26)) return;
       g.fillText(r.names[i], tx, ty);
       if (r.headings_mag) {
-        g.font = "10px 'Atkinson Hyperlegible Mono', monospace";
+        g.font = "10px 'Source Code Pro', monospace";
         g.fillStyle = c["ink-2"];
         g.fillText(String(r.headings_mag[i]).padStart(3, "0") + "°", tx, ty + 12);
       }
@@ -796,7 +796,7 @@ function drawRunways(m, a) {
       g.save();
       g.translate((x1 + x2) / 2 - Math.sin(angle) * (width / 2 + 9), (y1 + y2) / 2 + Math.cos(angle) * (width / 2 + 9));
       g.rotate(angle);
-      g.font = "10px 'Atkinson Hyperlegible Mono', monospace";
+      g.font = "10px 'Source Code Pro', monospace";
       g.fillStyle = c["ink-2"];
       g.fillText(label, 0, 0);
       g.restore();
@@ -814,7 +814,7 @@ function drawRoute(m) {  // SimBrief's waypoints, else straight from origin to d
   g.lineWidth = 1.5;
   g.beginPath(); path(m, points); g.stroke();
   if (widthNm > 300) return;
-  g.font = "10px 'Atkinson Hyperlegible Mono', monospace";
+  g.font = "10px 'Source Code Pro', monospace";
   for (const p of mapData.route) {
     const [x, y] = xy(p.lat, p.lon);
     if (!m.seen(x, y, 0)) continue;
@@ -875,19 +875,19 @@ function drawAirports(m, flight, chart) {
       lines.push(`${a.elevation_ft}  ${Math.round((a.longest_ft || 0) / 100)}`);
     }
     if (!lines.length) continue;
-    g.font = "11px 'Atkinson Hyperlegible Next', sans-serif";
+    g.font = "11px 'Source Sans 3', sans-serif";
     const badges = stations(a), first = g.measureText(lines[0]).width + (badges.length ? 4 + badges.length * 13 : 0);
     const width = Math.max(first, ...lines.slice(1).map((l) => g.measureText(l).width)), height = lines.length * 13;
     const lx = x + 10, ly = y - 8 - height / 2;
     if (!free(m, lx, ly, width, height) && !mine.has(a.ident)) continue;
     lines.forEach((line, i) => {
-      g.font = i ? "10px 'Atkinson Hyperlegible Next', sans-serif" : "11px 'Atkinson Hyperlegible Next', sans-serif";
+      g.font = i ? "10px 'Source Sans 3', sans-serif" : "11px 'Source Sans 3', sans-serif";
       g.fillStyle = i ? c.ink : colour;
       g.fillText(line, lx, ly + 6 + i * 13);
     });
-    g.font = "11px 'Atkinson Hyperlegible Next', sans-serif";
+    g.font = "11px 'Source Sans 3', sans-serif";
     let bx = lx + g.measureText(lines[0]).width + 4;
-    g.font = "500 9px 'Atkinson Hyperlegible Next', sans-serif";
+    g.font = "500 9px 'Source Sans 3', sans-serif";
     g.textAlign = "center";
     for (const b of badges) {  // filled: the station tuned on COM1
       g.fillStyle = b.tuned ? c.you : colour;
@@ -928,7 +928,7 @@ function drawTraffic(m, cosLat) {
   // card is open ringed in magenta
   const { g, c, xy } = m;
   const since = Math.min((performance.now() - trafficReadAt) / 1000, DEAD_RECKON_S);
-  g.font = "10px 'Atkinson Hyperlegible Mono', monospace";
+  g.font = "10px 'Source Code Pro', monospace";
   for (const t of (mapMoving && mapMoving.traffic) || []) {
     if (t.on_ground && widthNm > 10) continue;
     const nm = (t.gs || 0) * since / 3600, rad = t.heading * Math.PI / 180;  // where it is now, roughly
@@ -976,7 +976,7 @@ function drawScale(m) {  // a chart's scale bar, bottom left: a round number of 
   g.strokeStyle = c.ink;
   g.lineWidth = 1.5;
   g.beginPath(); g.moveTo(x, y - 4); g.lineTo(x, y); g.lineTo(x + length, y); g.lineTo(x + length, y - 4); g.stroke();
-  g.font = "10px 'Atkinson Hyperlegible Mono', monospace";
+  g.font = "10px 'Source Code Pro', monospace";
   g.fillStyle = c.ink;
   g.fillText(nm < 1 ? Math.round(nm * 1852) + " M" : nm + " NM", x + length + 6, y - 1);
 }

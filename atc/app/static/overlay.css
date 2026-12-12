@@ -4,10 +4,10 @@
    for "your turn". While push-to-talk is held that line shows what is heard, edged in ink. A warning from ATC
    (stop, go around) edges the call in orange. Compact keeps only the frequency and what to say.
    No bold, colour transitions only, after unslop by Damir Sokolovsky (@heydamir), https://github.com/heydamir/unslop,
-   CC BY 4.0. Fonts: Atkinson Hyperlegible Next and Mono (SIL OFL 1.1, fonts/OFL-AtkinsonHyperlegible*.txt). */
+   CC BY 4.0. Fonts: Source Sans 3 and Source Code Pro (SIL OFL 1.1, fonts/OFL-Source*.txt). */
 
-@font-face { font-family: "Atkinson Hyperlegible Next"; src: url("fonts/AtkinsonHyperlegibleNext.ttf") format("truetype"); font-weight: 200 800; }
-@font-face { font-family: "Atkinson Hyperlegible Mono"; src: url("fonts/AtkinsonHyperlegibleMono.ttf") format("truetype"); font-weight: 200 800; }
+@font-face { font-family: "Source Sans 3"; src: url("fonts/SourceSans3.ttf") format("truetype"); font-weight: 200 900; }
+@font-face { font-family: "Source Code Pro"; src: url("fonts/SourceCodePro.ttf") format("truetype"); font-weight: 200 900; }
 
 :root {
   color-scheme: dark;
@@ -22,8 +22,8 @@
   --fms-bg: #271f2f;
   --warn: #f0a04b;
   --warn-bg: #2a2219;
-  --font: "Atkinson Hyperlegible Next", "Segoe UI", sans-serif;
-  --mono: "Atkinson Hyperlegible Mono", "Cascadia Mono", Consolas, monospace;
+  --font: "Source Sans 3", "Segoe UI", sans-serif;
+  --mono: "Source Code Pro", Consolas, monospace;
   --radius: 12px;
 }
 

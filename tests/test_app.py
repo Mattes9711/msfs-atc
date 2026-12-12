@@ -54,9 +54,9 @@ def post(url, body, headers=None):
 
 def test_big_answers_are_compressed_for_a_browser(server):
     _, base = server
-    font = "/static/fonts/AtkinsonHyperlegibleMono.ttf"
+    font = "/static/fonts/SourceCodePro.ttf"
     with urllib.request.urlopen(urllib.request.Request(base + font, headers=BROWSER), timeout=5) as r:
-        assert r.headers["Content-Encoding"] == "gzip" and int(r.headers["Content-Length"]) < 53960
+        assert r.headers["Content-Encoding"] == "gzip" and int(r.headers["Content-Length"]) < 212340
         assert gzip.decompress(r.read()) == (ROOT / "atc" / "app" / "static" / font.removeprefix("/static/")).read_bytes()
     with urllib.request.urlopen(base + "/api/status", timeout=5) as r:
         assert r.headers.get("Content-Encoding") is None and r.read() == b"null"  # small: as it is
@@ -91,7 +91,7 @@ def test_page_and_static_files(server):
     assert status == 200 and kind.startswith("text/html") and b"MSFS ATC" in body
     assert get(base + "/static/app.css")[1].startswith("text/css")
     assert get(base + "/static/app.js")[1].startswith("text/javascript")
-    assert get(base + "/static/fonts/AtkinsonHyperlegibleMono.ttf")[1] == "font/ttf"  # bundled: works offline
+    assert get(base + "/static/fonts/SourceCodePro.ttf")[1] == "font/ttf"  # bundled: works offline
     assert get(base + "/api/status")[2] == b"null"  # no flight yet
 
 
