@@ -28,8 +28,22 @@ function setFreq(id, value) {
   $(id).replaceChildren(value.slice(0, at), dot, value.slice(at + 1));
 }
 
+// Light or dark as the app window (O7): the setting comes with the status, "system" follows Windows
+const darkScheme = window.matchMedia("(prefers-color-scheme: dark)");
+let themeSetting = "system";
+try { themeSetting = localStorage.getItem("theme") || "system"; } catch { /* system */ }
+
+function applyTheme(setting) {
+  if (setting) themeSetting = setting;
+  const dark = themeSetting === "dark" || (themeSetting !== "light" && darkScheme.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+darkScheme.addEventListener("change", () => applyTheme());
+applyTheme();
+
 function showStatus(s) {
   if (!s) return;
+  if (s.ui) applyTheme(s.ui.theme);
   setFreq("com", freq(s.com1_khz));
   text("tuned", s.tuned || (s.on_frequency === false ? "no station" : ""));
   $("next").hidden = !s.next;

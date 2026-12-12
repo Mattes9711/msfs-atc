@@ -26,7 +26,7 @@ from atc.sim import livetraffic
 
 DEFAULT_PORT = 8350
 TITLE = "MSFS ATC"
-BACKGROUND = "#0b0e12"  # the page's background: no white flash while the window loads
+BACKGROUND = {"light": "#e6e9ed", "dark": "#1b1e22"}  # the page's --bg (app.css): no flash while a window loads
 window_error = ""  # why the app window could not open, if it could not
 
 
@@ -117,6 +117,22 @@ class GeometryTracker:
         return window_state.Geometry(g.x, g.y, g.width, g.height, self.maximized)
 
 
+def windows_is_dark() -> bool:
+    """Windows' own "app mode" (Settings > Personalisation > Colours), read only; light if it can't be read."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+            return winreg.QueryValueEx(key, "AppsUseLightTheme")[0] == 0
+    except (ImportError, OSError):
+        return False
+
+
+def background(theme: str, dark_windows=windows_is_dark) -> str:
+    """The colour a window shows before its page has loaded: the theme's (O7), "system" as Windows is set."""
+    return BACKGROUND["dark" if theme == "dark" or (theme not in ("light", "dark") and dark_windows()) else "light"]
+
+
 def run_window(url: str, app: App | None = None) -> bool:
     """Show the app in its own window until it is closed. False if that isn't possible (then use a browser).
     With the app given, also the overlay over the sim (hidden until a flight starts)."""
@@ -127,12 +143,13 @@ def run_window(url: str, app: App | None = None) -> bool:
         print("pywebview is not installed (pip install -r requirements.txt)")
         return False
     overlay = None
+    paint = background(app.config.ui.theme if hasattr(app, "config") else "system")
     try:  # webview.screens already loads .NET and the WebView2 DLLs: a failure there means the browser, too
         saved = window_state.initial(window_state.load(window_state_file()), webview.screens)
         size = (saved.width, saved.height) if saved else window_state.DEFAULT_SIZE
         window = webview.create_window(TITLE, url, width=size[0], height=size[1], x=saved and saved.x,
                                        y=saved and saved.y, maximized=bool(saved and saved.maximized),
-                                       min_size=window_state.MIN_SIZE, background_color=BACKGROUND)
+                                       min_size=window_state.MIN_SIZE, background_color=paint)
         tracker = GeometryTracker(saved)
         tracker.attach(window)
         if app is not None:
@@ -140,7 +157,7 @@ def run_window(url: str, app: App | None = None) -> bool:
             small = webview.create_window(f"{TITLE} overlay", url + "overlay", width=OVERLAY_SIZE[0],
                                           height=OVERLAY_SIZE[1], x=overlay.x, y=overlay.y, resizable=False,
                                           frameless=True, easy_drag=False, on_top=True, hidden=True, focus=False,
-                                          background_color=BACKGROUND)
+                                          background_color=paint)
             overlay.attach(small)
             window.events.closed += small.destroy  # the app ends only when every window is closed
             app.overlay = overlay

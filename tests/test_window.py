@@ -171,3 +171,11 @@ def test_the_log_starts_with_the_version(capsys, monkeypatch):
     launcher.main([])
     first = capsys.readouterr().out.splitlines()[0]
     assert first.startswith("--- MSFS ATC ") and "?" not in first.split()[3]
+
+
+def test_a_window_loads_in_the_colour_of_its_theme():  # no dark flash before a light page, and none the other way
+    assert launcher.background("light", lambda: True) == launcher.BACKGROUND["light"] == "#e6e9ed"
+    assert launcher.background("dark", lambda: False) == launcher.BACKGROUND["dark"] == "#1b1e22"
+    assert launcher.background("system", lambda: True) == "#1b1e22"  # as Windows is set
+    assert launcher.background("system", lambda: False) == "#e6e9ed"
+    assert isinstance(launcher.windows_is_dark(), bool)  # read only; light where it can't be read

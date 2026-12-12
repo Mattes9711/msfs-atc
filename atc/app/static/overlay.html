@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MSFS ATC overlay</title>
 <link rel="stylesheet" href="/static/overlay.css">
+<!-- Light or dark before the first paint, as the app window last had it (O7); overlay.js follows the setting -->
+<script>try { const t = localStorage.getItem("theme") || "system"; document.documentElement.dataset.theme = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light"; } catch (e) { /* light */ }</script>
 </head>
 <body>
 <main class="ov pywebview-drag-region" id="ov">
