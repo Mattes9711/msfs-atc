@@ -1528,6 +1528,42 @@ O6. **New design after the user's sketch "MSFS ATC, neues Design"** (2026-11-26,
     words already settled, never changes again; the rest stays tentative in grey. `/api/live` gives `settled`, the
     number of characters at the start of `text` that are fixed. Not yet, from the sketch: live passes every
     0.3-0.4 s over only the audio after the last settled word; a streaming model (sherpa-onnx) for the live text.
+O7. **Classic design: "Desktop-App", light and dark** (2026-12-12, the user picked it from four classic directions on
+    the sketch canvas "MSFS ATC klassisches Design": cockpit, flight strips, radar scope, desktop app; then "Jo das
+    ist super" to the reworked version). Grey window, white bordered groups with a header row (Radio, Clearance, the
+    field's frequencies, Radio log, Taxi chart, Taxi brief), one blue accent for "your turn"; dark: anthracite with a
+    lighter blue. 4 px grid, weights 400/500, sentence case, no gradients or glows. Fonts Source Sans 3 and Source
+    Code Pro (Adobe, SIL OFL 1.1, from github.com/google/fonts) replace Atkinson Hyperlegible; the old B612 and
+    Atkinson files went to the recycle bin (the user's yes). Light or dark follows Windows, Settings can fix one.
+    Steps, each with a commit: fonts; colours and the theme setting; the grouped window; the overlay; then
+    **a setting to switch the say suggestion off** (the user, 2026-12-12: "so dass man frei sprechen kann"): no
+    "Say …" bar in the window and no say line in the overlay, the radio stays as it is.
+
+### Milestone 12 — Descent and approach as a controller plans them (planned 2026-12-12, user request)
+
+The user: the descent and the approach can be "besser, genauer und realistischer". Found in the flight of
+2026-11-21 (log `2026-11-21_1828Z_DLH7WC.txt`) and one emulator flight on the same route
+(`emulator/2026-12-12_212210_DLH7WC_EDDH-EDDM_EMU.txt`):
+- The pilot had to ask for the descent: the say bar offers "request descent" 20 nm before the descent point, and
+  Center calls only 5 nm before it (about 40 s at 450 kt).
+- The transition is all or nothing: on 2026-11-21 Approach vectored straight in at FL165 while the FMC planned the
+  whole LANDU transition (too high: ILS cleared 14 nm out at 7700 ft); now the whole transition is flown to DM429,
+  28 minutes from 40 nm to the final, on the localizer 20.9 nm out.
+- Nobody looks at the energy: height and speed against the track miles to touchdown.
+- No track miles or "expect direct" for the pilot's FMC planning.
+- Speeds: 220 kt at the first Approach call even at FL165; no "160 knots until 4 miles".
+- The STAR's first fix (LANDU at or below FL100) is never said as a crossing restriction, nor checked.
+
+Parts (each with tests, a commit and a targeted emulator flight; details asked first):
+A. **Center gives the descent in time, unasked** (the user, 2026-12-12: "man soll ihn nicht selber ansagen"): no
+   "request descent" suggestion; Center calls 2-3 minutes before the top of descent, "when ready, descend …" when it
+   comes well before it, with "cross LANDU at or below flight level one hundred" from the STAR's constraint.
+B. **The transition shortened by the energy**: Approach keeps the aircraft on the transition while it is high, and
+   shortens it as far as height, speed and traffic allow with a direct to a later fix of the same transition (one
+   the FMC has) or an early base turn; never cleared for the approach above the glide path.
+C. **Track miles** for the FMC: "expect direct DM438" / "about 30 track miles to touchdown" when it changes.
+D. **Speeds by the profile**: 250 kt below FL100, 220 on the transition, 180 on base and intercept, 160 to 4 nm.
+E. **Checks**: too high for the crossing restriction or the approach: "expedite descent", or more track miles.
 
 ### Later versions (agreed, in rough order)
 
