@@ -71,7 +71,7 @@ def test_turning_away_before_ever_joining_the_route_is_off_it():
 def test_near_the_holding_point_and_on_the_runway_nobody_reroutes():
     s = cleared()
     at(s, 1100, 150)
-    assert at(s, 2030, 110) == []  # beside the holding point
+    assert at(s, 2030, 110) == [f"{CS}, contact Test Tower one one eight decimal fife"]  # beside the holding point
     assert "new route" not in " ".join(at(s, 1800, 0))  # on the runway: the incursion check's job
 
 

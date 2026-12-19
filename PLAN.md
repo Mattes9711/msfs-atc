@@ -1635,9 +1635,15 @@ A. ✅ **The descent in steps** (the user, 2026-12-19: the next Center goes on "
    once. The suggested check-in with a Center on the way to a level: "passing flight level 292, descending flight
    level 270". Emulator 2026-12-19: EDDH-EDDM FL270, FL200, FL100 with Landu; EDDM-EDDH FL220, FL100; never level in
    between, 0 findings. **To check in MSFS:** the FMC's path with the steps in the altitude window.
-B. **Tower earlier while taxiing:** "contact Tower" on the last stretch to the holding point, with no runway to
-   cross and nobody to give way to any more, so the aircraft can arrive there with Tower on the radio. Not before:
-   Ground still needs it for crossings (L4, A4). The holding point stays the latest moment.
+B. ✅ **Tower earlier while taxiing** (the user, 2026-12-19: "ca. 45 s vorher", "Freigabe im Rollen"): "contact Tower"
+   45 s before the holding point at the taxi speed, measured along the route (100 to 500 m), with no runway left to
+   cross and nobody crossing, coming against us or holding us. The holding point stays the latest moment. Reporting
+   ready while rolling ("approaching holding point runway 23, ready for departure") gets the takeoff clearance at
+   once when the runway is free. Two things count more than at the holding point: an aircraft ahead in the queue
+   departs first ("hold short …, number two, behind the Lufthansa Airbus, I will call you"), and arrivals count from
+   farther out, by as much as they fly meanwhile. Traffic calls after the handoff come from Tower. The co-pilot still
+   reports ready only when standing near the holding point. Emulator 2026-12-19: handed over, ready and cleared
+   while rolling at 15 kt, EDDH 23 and EDDM 08R, 0 findings. **To check in MSFS:** the moment with a real taxi speed.
 C. **The exit after landing:** during the roll-out "vacate left via Bravo six" for the next exit that can still be
    made at the speed flown; when it is missed, the next one, without a reproach. Every exit of EDDH and EDDM has a
    name in the scenery (checked; 26L's unnamed edge is a second line of B10); where one has none, "vacate runway" as

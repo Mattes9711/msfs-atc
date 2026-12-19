@@ -126,10 +126,9 @@ def at_node(s, node):
 
 
 def beside_the_route_end(s):
-    """At A1, another holding point of 23 than the route's A3: Ground's automatic handoff doesn't come."""
+    """At A1, another holding point of 23 than the route's A3, before Ground's automatic handoff."""
     [a1] = [n for n in s.atc.taxi.holding_points("23") if "A1" in {e.name for e in s.atc.taxi.adjacent[n]}]
     at_node(s, a1)
-    assert s.tick() == []
 
 
 def test_on_holding_point_is_a_holding_point_report():

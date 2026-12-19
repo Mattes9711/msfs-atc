@@ -49,6 +49,11 @@ AIRBORNE_AGL_FT = 500
 VACATE_SPEED_KT = 40
 AT_POINT_M = 30  # "at" a holding point or hold short
 NEAR_HOLDING_POINT_M = 150  # Tower takes a call from one this close to a departure holding point (C2)
+# Ground hands over to Tower this long before the holding point at the taxi speed (Milestone 13 B, the user: "ca. 45 s
+# vorher"), between these distances along the route: time for the readback, the frequency and the call while rolling
+TOWER_AHEAD_S, TOWER_AHEAD_MIN_M, TOWER_AHEAD_MAX_M = 45, 100, 500
+TAXI_M_S = 8  # about 15 kt: how long the rest of the taxi takes, for the arrivals meanwhile
+FINAL_NM_S = 140 / 3600  # how far an arrival flies on final in a second
 HOLD_SHORT_HINT_S = 15  # stopped at a crossing this long without reporting: show the call to make
 STOPPED_KT = 2
 NO_CLEARANCE_GO_AROUND_NM = 2

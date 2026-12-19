@@ -12,7 +12,7 @@ from atc.phraseology import spoken
 from atc.sim.base import AircraftState
 from atc.controller.common import (CLOSE_PARALLEL_M, GO_AROUND_BELOW_AGL_FT, GO_AROUND_CLIMB_FT, INTERSECTION_MARGIN_M,
                                    LANDING_TRAFFIC_NM, LANDING_WAKE_S, NO_CLEARANCE_GO_AROUND_NM, OCCUPIED_GO_AROUND_NM,
-                                   VFR_GO_AROUND_NM,
+                                   AT_POINT_M, FINAL_NM_S, TAXI_M_S, TOWER_AHEAD_MAX_M, VFR_GO_AROUND_NM,
                                    ROLLING_KT, TURNED_DEG, WAKE_CAUTION_S, Response, Station, _wind)
 
 
@@ -48,10 +48,27 @@ class TowerMixin:
             return [self._say(station, f"{self.cs}, request taxi first")]
         if self.phase == "taxi" and intersection:
             self.takeoff_intersection = intersection
-        if self.phase == "taxi" and (busy := self._runway_traffic(self.airport, self.runway)
-                                     or self._departure_spacing()):
+        if self.phase == "taxi" and (busy := self._departure_busy()):
             return self._wait_for_departure(station, busy)
         return self._takeoff_clearance(station, intersection or self.takeoff_intersection)
+
+    def _departure_busy(self) -> str | None:
+        """Why we can't have the takeoff clearance yet, or None. Still rolling to the holding point (Milestone 13 B,
+        the user: "Freigabe im Rollen"): the aircraft ahead in the queue first, and arrivals from farther out, by
+        as much as they fly meanwhile."""
+        left_m, state = 0.0, self.state
+        at_one = state is not None and any(self.taxi.distance_m(n, state.lat, state.lon) <= AT_POINT_M
+                                           for n in self.taxi.holding_points(self.runway))
+        if state is not None and not self.lined_up and not at_one and self.takeoff_intersection is None:
+            left_m = self.to_holding_point_m(state)
+            if left_m == float("inf"):
+                left_m = 0.0  # no route in the data
+            elif queue := self.queue_ahead(state):
+                t = queue[0]
+                return (f"number {spoken.digits(len(queue) + 1)}, behind "
+                        f"{traffic_name(t.callsign, t.airline, t.model)}")
+        final_nm = LANDING_TRAFFIC_NM + min(left_m, TOWER_AHEAD_MAX_M) / TAXI_M_S * FINAL_NM_S
+        return self._runway_traffic(self.airport, self.runway, final_nm) or self._departure_spacing()
 
     def _wait_for_departure(self, station: Station, busy: str) -> list[Response]:
         """Behind a departure that is rolling or just airborne: line up and wait. Behind a heavier one: line up and
@@ -118,7 +135,7 @@ class TowerMixin:
             station, self.push_waiting = self.push_waiting, None
             return self._pushback(station, state, called=True)
         if self.departure_waiting and self.phase == "taxi":
-            busy = self._runway_traffic(self.airport, self.runway) or self._departure_spacing()
+            busy = self._departure_busy()
             if not busy:
                 station, self.departure_waiting = self.departure_waiting, None
                 return self._takeoff_clearance(station, self.takeoff_intersection, state=state)

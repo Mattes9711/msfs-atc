@@ -109,7 +109,8 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         self.last_said: dict[tuple[str, str], str] = {}  # per station, for "say again"
 
         self.route_out: TaxiRoute | None = None
-        self.at_holding_point = False
+        self.at_holding_point = False  # there or on the last stretch to it (13 B): Tower has the aircraft
+        self.taxi_conflict = False  # traffic crossing or coming against our taxi route ahead, as last seen (L4)
         self.lined_up = False
         self.vectoring: Station | None = None  # the Approach controller vectoring us to the ILS
         self.vectors_due: Station | None = None  # after a go-around without Approach: the Tower's own vectors

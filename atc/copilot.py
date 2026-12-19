@@ -74,7 +74,9 @@ def request_due(atc, still_s: float, pushed: bool, gsx=None) -> dict | None:
         ready = state.beacon or bool(gsx and gsx.boarding_done)
     elif title == "Request taxi" and phase == "pushback":
         ready = bool(gsx and gsx.departure == gsx_states.COMPLETED) or (pushed and still_s >= STILL_S)
-    elif title in ("At the crossing", "Ready for departure"):
+    elif title == "Ready for departure":  # at the holding point, not in the queue to it (Milestone 13 B)
+        ready = still_s >= STILL_S and (atc.lined_up or atc.near_departure_holding_point())
+    elif title == "At the crossing":
         ready = still_s >= STILL_S
     elif title == "Request taxi":  # once clear of the runway: the taxi route starts where the aircraft is
         ready = atc.clear_of_runway(state)

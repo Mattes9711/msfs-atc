@@ -3,11 +3,11 @@ the stand, the runway incursion check and the traffic on the taxi route. A part 
 controller.py), split off to keep the files short; it uses the controller's state through self."""
 import math
 
-from atc.airport.geo import bearing_deg, distance, distance_nm
+from atc.airport.geo import bearing_deg, distance, distance_nm, point_segment_distance
 from atc.airport.model import Airport, Parking
 from atc.airport.taxi import TaxiGraph, TaxiRoute
 from atc.controller import readback as rb
-from atc.controller.give_way import Conflict, conflict, path_ahead, route_points, traffic_name
+from atc.controller.give_way import KT_TO_MS, Conflict, conflict, path_ahead, route_points, traffic_name
 from atc.controller.safety import RunwayZones, designator
 from atc.controller import taxi_watch
 from atc.sim.traffic import M_PER_NM, Traffic
@@ -18,6 +18,7 @@ from atc.phraseology.farewell import farewell
 from atc.phraseology.taxi import route_hold_short, route_names, taxi_items
 from atc.sim.base import AircraftState
 from atc.controller.common import (APRON_RADIUS_M, AT_POINT_M, AT_STAND_M, FOLLOW_WITHIN_M, GIVE_WAY_AHEAD_M,
+                                   NEAR_HOLDING_POINT_M, TOWER_AHEAD_MAX_M, TOWER_AHEAD_MIN_M, TOWER_AHEAD_S,
                                    HOLD_SHORT_HINT_S, INITIAL_CLIMB_FT, PHASES, PUSH_BEHIND_M, STOPPED_BEHIND_M,
                                    STOPPED_KT, VFR_SQUAWK, Response, Station)
 
@@ -169,8 +170,8 @@ class GroundMixin:
         return [self._say(station, f"{self.cs}, " + rb.instruction_text(items))]
 
     def _taxi_progress(self, state: AircraftState, now: float | None) -> list[Response]:
-        """While taxiing out: a hint at a crossing the pilot doesn't report, and the handoff to Tower at the
-        holding point. ATC doesn't clear a crossing on its own: the pilot reports holding short (F2)."""
+        """While taxiing out: a hint at a crossing the pilot doesn't report, and the handoff to Tower on the last
+        stretch to the holding point (Milestone 13 B), at the latest there. ATC doesn't clear a crossing on its own: the pilot reports holding short (F2)."""
         route = self.route_out
         if route is None or not route.edges:
             return []
@@ -180,8 +181,9 @@ class GroundMixin:
         if traffic := self._give_way(state, self.airport, self.taxi, route):
             return traffic
         apron, ground = self.station("apron"), self.station("ground")
-        if (apron and ground and not self.apron_handed and apron.key != ground.key
-                and self._off_apron(self.airport, state)):
+        last_stretch = self._last_stretch(state, route)
+        if (apron and ground and not self.apron_handed and apron.key != ground.key and not last_stretch
+                and not self.at_holding_point and self._off_apron(self.airport, state)):
             self.apron_handed = True
             return self._ground_handoff(apron, ground, state)
         ground = self.station(self._ground_role())
@@ -194,12 +196,55 @@ class GroundMixin:
             return self._crossing_hint(runway, ground, state, now)
         tower = self.station("tower")
         if (not self.at_holding_point and tower and ground and tower.key != ground.key
-                and self.taxi.distance_m(route.edges[-1].b, state.lat, state.lon) <= AT_POINT_M):
-            self.at_holding_point = True
+                and (last_stretch or self.taxi.distance_m(route.edges[-1].b, state.lat, state.lon) <= AT_POINT_M)):
+            self.at_holding_point = True  # or nearly there: Tower's from now on
             item = rb.contact(tower.name, tower.freq.khz)
             self._set_pending([item], ground.key, handoff_to=tower.key)
             return self._transmit(ground, f"{self.cs}, {item.phrase}", state)
         return []
+
+    def _last_stretch(self, state: AircraftState, route: TaxiRoute) -> bool:
+        """About TOWER_AHEAD_S before the holding point at the taxi speed, with no runway left to cross and nobody to
+        give way to: nothing left for Ground, so Tower can have the aircraft while it still rolls (13 B)."""
+        if self.call_next is not None or self.taxi_hold is not None or self.taxi_conflict:
+            return False  # Apron has just handed over, or Ground still has something to settle
+        if self._ground_zones()[1].runway_at(state.lat, state.lon) is not None:
+            return False  # still on a runway it crosses
+        ahead = min(TOWER_AHEAD_MAX_M, max(TOWER_AHEAD_MIN_M, state.ground_speed_kt * KT_TO_MS * TOWER_AHEAD_S))
+        return self.to_holding_point_m(state) <= ahead and not any(e.crosses for e in self._edges_ahead(state, route))
+
+    def _edges_ahead(self, state: AircraftState, route: TaxiRoute) -> list:
+        """The route's pieces from the one the aircraft is on."""
+        here, nodes = self.taxi.proj.xy(state.lat, state.lon), self.taxi.nodes
+        at = min(range(len(route.edges)), key=lambda i: point_segment_distance(
+            here, nodes[route.edges[i].a], nodes[route.edges[i].b]))
+        return list(route.edges[at:])
+
+    def to_holding_point_m(self, state: AircraftState) -> float:
+        """Along the route left to the departure holding point; infinite without a route."""
+        if self.route_out is None or not self.route_out.edges:
+            return float("inf")
+        path = path_ahead(route_points(self.taxi, self.route_out), self.taxi.proj.xy(state.lat, state.lon), 1e6)
+        return sum(distance(a, b) for a, b in zip(path, path[1:]))
+
+    def queue_ahead(self, state: AircraftState) -> list:
+        """The aircraft between us and the holding point, the next one first: they depart before us (13 B)."""
+        if self.route_out is None or not self.route_out.edges or self.at_departure_holding_point():
+            return []
+        graph = self.taxi
+        here = graph.proj.xy(state.lat, state.lon)
+        path = path_ahead(route_points(graph, self.route_out), here, self.to_holding_point_m(state))
+        queue = []
+        for oid, s in self.picture.states.items():
+            if s.airport != self.airport.ident or s.kind not in ("taxiing", "parked"):
+                continue
+            t = self.picture.aircraft[oid]
+            if s.kind == "parked" and self._at_stand(self.airport, t):
+                continue
+            c = conflict(path, graph.proj.xy(t.lat, t.lon), t.heading_true, 0.0)  # on our way, where it is now
+            if c is not None and c.distance_m > 0:
+                queue.append((c.distance_m, t))
+        return [t for _, t in sorted(queue, key=lambda q: q[0])]
 
     def _give_way(self, state: AircraftState, airport: Airport, graph: TaxiGraph, route: TaxiRoute) -> list[Response]:
         """Traffic in the way of our taxi route ahead (L4). It never listens to ATC, so the pilot gives way: "give
@@ -221,6 +266,7 @@ class GroundMixin:
                 if standing and c.kind != "follow":
                     c = Conflict("blocking", c.distance_m)  # stopped across or against our way (B2)
                 found[t.callsign] = (t, c)
+        self.taxi_conflict = any(c.kind != "follow" for _, c in found.values())  # 13 B: Ground keeps us for it
         if self.taxi_hold is not None:
             if self.taxi_hold in found and found[self.taxi_hold][1].kind in ("opposite", "blocking"):
                 return []  # still coming, or still standing there
@@ -293,10 +339,13 @@ class GroundMixin:
         return self._transmit(station, f"{self.cs}, {where}, new route, {text}", state)
 
     def _taxi_station(self, airport: Airport, state: AircraftState) -> Station | None:
-        """Who talks to us while taxiing there: the Ground or Apron frequency we are on, else Ground."""
+        """Who talks to us while taxiing there: the Ground or Apron frequency we are on, else Ground; Tower once it
+        has us on the last stretch to the holding point (13 B)."""
         tuned = self.station_at(state.com1_khz)
         if tuned is not None and tuned.ident == airport.ident and tuned.freq.role in ("G", "APRON"):
             return tuned
+        if self.phase == "taxi" and self.at_holding_point and (tower := self.station("tower")) is not None:
+            return tower
         return self.station("ground" if airport is self.airport else "arrival_ground")
 
     def _off_apron(self, airport: Airport, state: AircraftState) -> bool:
@@ -413,6 +462,10 @@ class GroundMixin:
             return False
         end = self.route_out.edges[-1].b
         return self.taxi.distance_m(end, self.state.lat, self.state.lon) <= AT_POINT_M
+
+    def near_departure_holding_point(self) -> bool:
+        """Close enough to it that standing still means waiting to depart, not for the one ahead in the queue."""
+        return self.state is not None and self.to_holding_point_m(self.state) <= NEAR_HOLDING_POINT_M
 
     def _taxi_in(self, station: Station, state: AircraftState) -> list[Response]:
         self.phase = "taxi_in"

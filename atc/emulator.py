@@ -325,6 +325,8 @@ class Pilot:
             return GROUND_STEP_S
         if atc.phase == "takeoff" and not atc.pending and self.taxi.done():
             return self._line_up(now)
+        if atc.at_holding_point and atc.phase == "taxi":  # with Tower while rolling: ready already (13 B)
+            self._call(now, "Ready for departure")
         self._ground_move(TAXI_KT, GROUND_STEP_S)
         if self.taxi.done():
             self.sim.update(ground_speed_kt=0)

@@ -159,7 +159,9 @@ def suggestion(atc) -> dict | None:
         if crossing := atc.next_crossing_here():
             return call("At the crossing", f"holding short runway {crossing}")
         if atc.at_holding_point or atc.at_departure_holding_point() or atc.lined_up:
-            return call("Ready for departure", f"holding point runway {atc.runway}, ready for departure")
+            where = "approaching " if atc.at_holding_point and not atc.lined_up \
+                and not atc.near_departure_holding_point() else ""
+            return call("Ready for departure", f"{where}holding point runway {atc.runway}, ready for departure")
         return None
     if phase == "arrival":
         return call("Check in", f"descending {_level_text(atc)}")
