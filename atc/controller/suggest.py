@@ -17,7 +17,7 @@ from atc.controller.vfr import COMPASS as DIRECTIONS, point_written, zone_point
 from atc.phraseology import spoken
 from atc.phraseology.airlines import TELEPHONY
 from atc.phraseology.catalog import EXAMPLE, GROUPS, PHRASES
-from atc.controller.common import PHASES
+from atc.controller.common import CROSSING_FL_FT, LEVEL_REACHED_FT, PHASES
 
 SPOKEN_DIGIT = r"(?:zero|one|two|tree|three|four|fife|five|six|seven|eight|niner|nine)"
 # Which controller "{station}" is in each group of the phrase book
@@ -132,7 +132,7 @@ def suggestion(atc) -> dict | None:
             passing = f"passing {round(state.alt_msl_ft, -2):.0f} feet"
             return call("Check in", f"{passing}, climbing {_level_text(atc)}" if atc.cleared_level else passing)
         if phase == "enroute":
-            return call("Check in", _level_text(atc))
+            return call("Check in", _passing_text(atc, state))
         if phase == "arrival":
             return call("Check in", f"descending {_level_text(atc)}")
         if phase == "final":
@@ -282,6 +282,17 @@ def _info_suggestion(atc, role: str) -> dict | None:
     if phase == "vacating" or (phase == "landing" and state is not None and state.on_ground):
         return call("Runway vacated", "runway vacated")
     return None
+
+
+def _passing_text(atc, state) -> str:
+    """The level at a check-in with Center: "flight level 350", on the way to it "passing flight level 323, descending
+    flight level 290" (Milestone 13 A: on the descent in steps the next Center is called between two levels)."""
+    cleared = atc._cleared_ft()
+    if state is None or cleared is None or abs(state.alt_msl_ft - cleared) <= LEVEL_REACHED_FT \
+            or state.alt_msl_ft < CROSSING_FL_FT:
+        return _level_text(atc)
+    way = "descending" if state.alt_msl_ft > cleared else "climbing"
+    return f"passing flight level {round(state.alt_msl_ft / 100):03d}, {way} {_level_text(atc)}"
 
 
 def _level_text(atc) -> str:

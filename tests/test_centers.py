@@ -168,14 +168,17 @@ def test_full_flight_through_the_center_sectors(eddh, eddm):
     assert next_call(s, 71, 200) == (162, [contact("South Upper Radar", SOUTH_UPPER)])
     s.say(SOUTH_UPPER, "South Upper Radar, Lufthansa 4AB, with you, flight level 350")
 
-    # Two minutes before the top of descent: the Center in charge gives it (Milestone 12 A)
-    assert next_call(s, 163, 240) == (205, [f"{CS}, when ready descend flight level one hundred, expect ILS approach "
+    # Two minutes before the top of descent: the Center in charge gives it (Milestone 12 A), down to its border at
+    # FL245 and a little lower (13 A)
+    assert next_call(s, 163, 240) == (205, [f"{CS}, when ready descend flight level two two zero, expect ILS approach "
                                             "runway zero eight right"])
-    assert confirmed(s.say(SOUTH_UPPER, "when ready descend flight level 100, Lufthansa 4AB"))
+    assert confirmed(s.say(SOUTH_UPPER, "when ready descend flight level 220, Lufthansa 4AB"))
     # Descending through FL245: same area, lower sector
     assert next_call(s, 220, 280) == (251, [contact("South Radar", SOUTH)])
     assert s.sim.read().alt_msl_ft < 24500
-    s.say(SOUTH, "South Radar, Lufthansa 4AB, with you, descending flight level 100")
+    assert s.say(SOUTH, "South Radar, Lufthansa 4AB, with you, passing flight level 243, descending flight level 220") \
+        == [f"{CS}, South Radar, identified, descend flight level one hundred"]
+    assert confirmed(s.say(SOUTH, "descend flight level 100, Lufthansa 4AB"))
 
     # Center -> Approach of the destination
     assert next_call(s, 252, 300) == (284, [contact("Munich Approach", MUNICH_APPROACH)])

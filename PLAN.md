@@ -1624,13 +1624,17 @@ found closed. Only what a controller says and when; nothing of that program is u
 - **"Vacate runway"** without a taxiway, though the scenery knows the exits.
 
 Parts (each with tests, a commit and a targeted emulator flight; details asked first):
-A. **The descent in steps:** the Center that starts the descent clears to the level the 3:1 path has at its own
-   border, rounded to tens ("when ready descend flight level two eight zero"); the next one continues to FL100 at the
-   check-in, or before the level is reached, so the aircraft never has to level off when the pilot answers in time.
-   The crossing restriction moves to the step that reaches it (LANDU at or below FL100: Munich Radar), and 12 E
-   watches it from there. One step only when the same Center has the aircraft all the way down, or without sector
-   data. The STAR and the runway to expect stay in the first call. To check: the FMC's path with "when ready",
-   "confirm descending", the co-pilot and the emulator's descent.
+A. ✅ **The descent in steps** (the user, 2026-12-19: the next Center goes on "gleich beim Check-in", and steps "auch im
+   selben Center"): the Center that starts the descent clears to the level the 3:1 path has at its border along the
+   route, 2000 ft lower and in thousands ("when ready descend flight level two seven zero"), so the next one's
+   clearance at the check-in ("Munich Radar, identified, descend flight level two hundred") comes before the level is
+   reached. More than 15000 ft in one sector: a step halfway, the next one 2500 ft above it. A step is at least
+   4000 ft; the last is FL100 (or the STAR's lower first fix) as before. One step without sector data, or where no
+   Center follows. The crossing restriction is said with the last step, but watched from the first call (12 E): too
+   high for it during a step, "expedite descent, cross Landu at or below flight level one hundred" clears to it at
+   once. The suggested check-in with a Center on the way to a level: "passing flight level 292, descending flight
+   level 270". Emulator 2026-12-19: EDDH-EDDM FL270, FL200, FL100 with Landu; EDDM-EDDH FL220, FL100; never level in
+   between, 0 findings. **To check in MSFS:** the FMC's path with the steps in the altitude window.
 B. **Tower earlier while taxiing:** "contact Tower" on the last stretch to the holding point, with no runway to
    cross and nobody to give way to any more, so the aircraft can arrive there with Tower on the radio. Not before:
    Ground still needs it for crossings (L4, A4). The holding point stays the latest moment.

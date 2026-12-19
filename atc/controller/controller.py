@@ -126,6 +126,8 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         self.transition_from: tuple[float, float] | None = None
         self.transition_alt: int | None = None
         self.assigned_speed: int | None = None  # the last speed ATC gave (Milestone 12 D)
+        self.descent_more = False  # the descent so far was a step, Center's last level is still to come (13 A)
+        self.descent_from_ft = 0.0  # where the aircraft was when the descent was given
         self.crossing_watch: tuple | None = None  # (fix, level ft, descent item, said, written) (Milestone 12 E)
         self.expedited = False  # "expedite descent" said on this approach (12 E)
         self.downwind_extended = False  # the downwind made longer to lose the height (12 E)
@@ -460,6 +462,8 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
                 return []  # handed over, not called yet: the new controller can't instruct yet (A3)
             if not self.descent_given and en_route and self.descent_due_in_nm(state) <= 0:
                 return self._descent(en_route, state)
+            if step := self._next_step(en_route, state):
+                return step
             if to_airport <= APPROACH_HANDOFF_NM and (
                     self.descent_given or state.alt_msl_ft < 10000 or en_route is None):
                 return self._handoff(role, "approach", "arrival", state)

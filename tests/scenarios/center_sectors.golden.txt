@@ -62,9 +62,10 @@ PILOT> South Upper Radar, Lufthansa 4AB, with you, flight level 350
        (understood: checkin, callsign DLH4AB (yours), flight_level=350)
 ATC:   Lufthansa four Alfa Bravo, South Upper Radar, identified
        (flew to 205 nm, 35000 ft)
-ATC:   Lufthansa four Alfa Bravo, when ready descend flight level one hundred, expect ILS approach runway zero eight right
-PILOT> descend flight level 100, Lufthansa 4AB
-       (understood: readback, callsign DLH4AB (yours), flight_level=100)
+ATC:   Lufthansa four Alfa Bravo, when ready descend flight level two two zero, expect ILS approach runway zero eight right
+# the descent in steps, to the border at FL245 and a little lower
+PILOT> when ready descend flight level 220, Lufthansa 4AB
+       (understood: readback, callsign DLH4AB (yours), flight_level=220)
        (readback correct)
 ATC:   Lufthansa four Alfa Bravo, readback correct
 # descending through FL245 into the lower sector
@@ -72,9 +73,14 @@ ATC:   Lufthansa four Alfa Bravo, readback correct
 ATC:   Lufthansa four Alfa Bravo, contact South Radar one two niner decimal one
 PILOT> /com 129.100
        (COM1 129.100: South Radar)
-PILOT> South Radar, Lufthansa 4AB, with you, descending 5000
-       (understood: checkin, callsign DLH4AB (yours), altitude_ft=5000)
-ATC:   Lufthansa four Alfa Bravo, South Radar, identified
+PILOT> South Radar, Lufthansa 4AB, with you, descending flight level 220
+       (understood: checkin, callsign DLH4AB (yours), flight_level=220)
+ATC:   Lufthansa four Alfa Bravo, South Radar, identified, descend flight level one hundred
+# the next Center goes on at the check-in
+PILOT> descend flight level 100, Lufthansa 4AB
+       (understood: readback, callsign DLH4AB (yours), flight_level=100)
+       (readback correct)
+ATC:   Lufthansa four Alfa Bravo, readback correct
        (flew to 284 nm, 13300 ft)
 ATC:   Lufthansa four Alfa Bravo, contact Munich Approach one one eight decimal eight tree zero
 PILOT> /com 118.830

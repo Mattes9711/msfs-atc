@@ -7,7 +7,7 @@ Munich in a straight line and 89 nm along the route, while the 3-in-1 rule on th
 The aircraft is on the route leg it is nearest to; from there it flies to that leg's end and on along the route.
 A flat projection around the aircraft is close enough to find the leg; the distances are great-circle.
 """
-from atc.airport.geo import LocalProjection, distance_nm, point_segment_distance
+from atc.airport.geo import LocalProjection, bearing_deg, destination_point, distance_nm, point_segment_distance
 from atc.flightplan.model import Waypoint
 
 
@@ -46,3 +46,24 @@ def track_to_go_nm(waypoints: tuple[Waypoint, ...], destination: tuple[float, fl
     if fix is None:
         return along
     return min(along, distance_nm(lat, lon, *points[fix]) + rest[fix])
+
+
+def track_ahead(waypoints: tuple[Waypoint, ...], destination: tuple[float, float], lat: float, lon: float,
+                direct: str | None = None, every_nm: float = 2.0):
+    """The same way as track_to_go_nm as points every `every_nm`: (miles from here, lat, lon), up to the destination
+    (Milestone 13 A: in which Center's sector the aircraft will be)."""
+    points = [(w.lat, w.lon) for w in waypoints] + [destination]
+    to = flying_to(waypoints, destination, lat, lon)
+    rest = to_go_from_each(points)
+    fix = next((i for i, w in enumerate(waypoints) if w.ident == direct), None)
+    if fix is not None and (distance_nm(lat, lon, *points[fix]) + rest[fix]
+                            < distance_nm(lat, lon, *points[to]) + rest[to]):
+        to = fix
+    flown, next_nm, here = 0.0, every_nm, (lat, lon)
+    for point in points[to:]:
+        leg = distance_nm(*here, *point)
+        course = bearing_deg(*here, *point) if leg else 0.0
+        while next_nm <= flown + leg:
+            yield next_nm, *destination_point(*here, course, next_nm - flown)
+            next_nm += every_nm
+        flown, here = flown + leg, point

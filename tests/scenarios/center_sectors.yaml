@@ -42,11 +42,14 @@ steps:
   - /com 132.600
   - South Upper Radar, Lufthansa 4AB, with you, flight level 350
   - fly_until_call: [163, 330]
-  - descend flight level 100, Lufthansa 4AB
+  - comment: the descent in steps, to the border at FL245 and a little lower
+  - when ready descend flight level 220, Lufthansa 4AB
   - comment: descending through FL245 into the lower sector
   - fly_until_call: [220, 330]
   - /com 129.100
-  - South Radar, Lufthansa 4AB, with you, descending 5000
+  - South Radar, Lufthansa 4AB, with you, descending flight level 220
+  - comment: the next Center goes on at the check-in
+  - descend flight level 100, Lufthansa 4AB
   - fly_until_call: [252, 330]
   - /com 118.830
   - Munich Approach, Lufthansa 4AB, with you

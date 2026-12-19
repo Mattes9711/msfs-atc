@@ -11,14 +11,15 @@ from atc.sim.traffic import M_PER_NM, Traffic
 from atc.controller.arrival import entry_fix, plan_arrival, spoken_arrival
 from atc.controller.transition import path_legs, path_to_go_nm
 from atc.flightplan.route import first_fix
-from atc.flightplan.track import flying_to, track_to_go_nm
+from atc.flightplan.track import flying_to, track_ahead, track_to_go_nm
 from atc.intent.schema import Intent
 from atc.phraseology import spoken
 from atc.sim.base import AircraftState
 from atc.units import format_khz
 from atc.controller.common import (APPROACH_SPEED_KT, CENTER_HANDOFF_FT, CENTER_HANDOFF_NM, CLOSE_PARALLEL_M,
-                                   CLOSING_KT, DEPARTURE_CEILING_FL, DESCENT_CHECK_S, DESCENDING_FT,
+                                   APPROACH_HANDOFF_NM, CLOSING_KT, DEPARTURE_CEILING_FL, DESCENT_CHECK_S, DESCENDING_FT,
                                    LEVEL_REACHED_FT, DESCENT_ALTITUDE_FT, DESCENT_CALL_S, DESCENT_FL, DESCENT_LEAD_NM,
+                                   STEP_AHEAD_FT, STEP_BELOW_BORDER_FT, STEP_MIN_FT, STEP_SPLIT_FT,
                                    CROSSING_FL_FT,
                                    VECTOR_ALLOWANCE_NM,
                                    DESCENT_MARGIN_NM, DIRECT_MAX_NM, FINAL_CONE_DEG, FINAL_CONE_NM, FINAL_FIX_NM,
@@ -125,7 +126,13 @@ class AirMixin:
 
     def _center_check_in(self, station: Station, state: AircraftState) -> list[Response]:
         """First call to a Center: identified, the rest of the climb to the cruise level, and a direct-to: the
-        farthest route point ahead within DIRECT_MAX_NM (a shortcut, as Center often gives)."""
+        farthest route point ahead within DIRECT_MAX_NM (a shortcut, as Center often gives). On the descent its next
+        step (Milestone 13 A, the user: "gleich beim Check-in")."""
+        if self.descent_more and (level_ft := self._lower_step_ft(state)) is not None:
+            items, crossing, written = self._descend_to(level_ft, state)
+            self._set_pending(items, station.key, tail=written)
+            return [self._say(station, ", ".join([f"{self.cs}, {station.name}, identified", rb.instruction_text(items),
+                                                  *([crossing] if crossing else [])]))]
         items = []
         cleared, cruise = self._cleared_ft(), self.plan.cruise_ft
         if cruise and (cleared is None or cleared < cruise) and not self.descent_given:
@@ -367,18 +374,16 @@ class AirMixin:
             return [self._say(station, f"{self.cs}, roger")] if station else []
         self.descent_given = True
         self.descent_when_ready = False
+        self.descent_from_ft = state.alt_msl_ft
         # The landing runway is fixed now, with the STAR and the approach that fit it (Milestone 10 B)
         self.arrival = plan_arrival(self.destination, self.arrival_runway, self.plan, self.procedures)
         star = spoken_arrival(self.arrival, self.plan)
         level_ft = self._descent_level_ft()
         crossing = written = None
         if state.alt_msl_ft > level_ft + 1000 and level_ft > DESCENT_ALTITUDE_FT:
-            # In steps: Center to FL100 (and the arrival route); Approach gives the altitude and the QNH
-            self.descent_when_ready = self.top_of_descent_in_nm(state) > DESCENT_LEAD_NM
-            items = [rb.level(level_ft // 100, "when ready descend" if self.descent_when_ready else "descend")]
-            crossing, written = self._crossing_restriction(level_ft, state) or (None, None)
-            if crossing:
-                self.crossing_watch = (self.arrival.star.legs[0], level_ft, items[0], crossing, written)
+            # In steps: Center to FL100 (and the arrival route), each down to its border (Milestone 13 A); Approach
+            # gives the altitude and the QNH
+            items, crossing, written = self._descend_to(self._descent_step_ft(state, level_ft), state)
         else:
             items = [rb.altitude(DESCENT_ALTITUDE_FT, self._verb(DESCENT_ALTITUDE_FT, state))]
             if self.destination_metar and self.destination_metar.qnh_hpa:
@@ -391,12 +396,79 @@ class AirMixin:
                           f"expect {self.arrival.approach_kind} approach runway {spoken.runway(self.arrival_runway)}"])
         return self._transmit(station, f"{self.cs}, {text}", state)
 
+    def _descend_to(self, level_ft: int, state: AircraftState) -> tuple[list[rb.Item], str | None, str | None]:
+        """Center's descent to a level: the item ("when ready" while the aircraft hasn't left its level and the top
+        of descent is still ahead) and the crossing restriction this level meets, said and written. The restriction
+        is watched from the first step on (_crossing_check), said with the one that reaches it."""
+        last_ft = self._descent_level_ft()
+        self.descent_more = level_ft > last_ft
+        self.descent_when_ready = (state.alt_msl_ft > self.descent_from_ft - LEVEL_REACHED_FT
+                                   and self.top_of_descent_in_nm(state) > DESCENT_LEAD_NM)
+        items = [rb.level(level_ft // 100, "when ready descend" if self.descent_when_ready else "descend")]
+        crossing, written = self._crossing_restriction(last_ft, state) or (None, None)
+        if crossing:
+            self.crossing_watch = (self.arrival.star.legs[0], last_ft, rb.level(last_ft // 100, "descend"), crossing,
+                                   written)
+        return (items, None, None) if self.descent_more else (items, crossing, written)
+
+    def _descent_step_ft(self, state: AircraftState, last_ft: int) -> int:
+        """How far down this Center clears the aircraft now (Milestone 13 A): to the level the 3:1 path has at its
+        border, STEP_BELOW_BORDER_FT lower and in thousands; to last_ft when it keeps the aircraft until Approach.
+        More than STEP_SPLIT_FT at once: halfway first. Departure without Centers: all at once, as before."""
+        if self.phase != "enroute" or self.center is None or not self.centers:
+            return last_ft
+        target = last_ft
+        if (border := self._border_level_ft(state)) is not None:
+            target = min(border - STEP_BELOW_BORDER_FT, state.alt_msl_ft - STEP_MIN_FT) // 1000 * 1000
+        if target < last_ft + STEP_MIN_FT:
+            target = last_ft  # the next Center would have next to nothing left
+        if state.alt_msl_ft - target > STEP_SPLIT_FT:
+            target = round((state.alt_msl_ft + target) / 2000) * 1000
+        return int(target)
+
+    def _border_level_ft(self, state: AircraftState) -> float | None:
+        """The level the aircraft has, descending 3:1 from its top of descent, where the next Center takes over on
+        the way along the route; None when Approach is next or nobody is."""
+        dest = (self.destination.lat, self.destination.lon)
+        level_until = max(0.0, self.top_of_descent_in_nm(state))
+        for nm, lat, lon in track_ahead(self.plan.waypoints, dest, state.lat, state.lon, self.direct_fix):
+            if distance_nm(lat, lon, *dest) <= APPROACH_HANDOFF_NM:
+                return None
+            alt = state.alt_msl_ft - max(0.0, nm - level_until) / vectors.DESCENT_NM_PER_1000_FT * 1000
+            sector = self.centers.at(lat, lon, max(alt, 0.0))
+            if sector is None:
+                return None  # radar service ends there: nobody to go on with the descent
+            if not sector.placeholder and center_station(sector).key != self.center.key:
+                return alt
+        return None
+
+    def _lower_step_ft(self, state: AircraftState) -> int | None:
+        """Center's next level on the descent, when there is one worth saying."""
+        last, cleared = self._descent_level_ft(), self._cleared_ft()
+        step = self._descent_step_ft(state, last)
+        if cleared is None or step >= cleared or (step != last and step > cleared - STEP_MIN_FT):
+            return None
+        return step
+
+    def _next_step(self, station: Station | None, state: AircraftState) -> list[Response]:
+        """The same Center's next step, before the aircraft reaches the last one (Milestone 13 A)."""
+        cleared = self._cleared_ft()
+        if not self.descent_more or station is None or self.phase != "enroute" or self.pending \
+                or cleared is None or state.alt_msl_ft > cleared + STEP_AHEAD_FT:
+            return []
+        if (level_ft := self._lower_step_ft(state)) is None:
+            return []
+        items, crossing, written = self._descend_to(level_ft, state)
+        self._set_pending(items, station.key, tail=written)
+        text = ", ".join([rb.instruction_text(items), *([crossing] if crossing else [])])
+        return self._transmit(station, f"{self.cs}, {text}", state)
+
     def _crossing_check(self, state: AircraftState) -> list[Response]:
         """The crossing restriction watched (Milestone 12 E, the user: "vorher warnen"): when the height above it
         needs more miles by the 3:1 rule than are left to the fix, once "expedite descent, cross Landu at or below
         flight level one hundred", read back like the descent. Not before the top of descent after "when ready";
         over once the fix is passed or the level reached."""
-        if self.crossing_watch is None:
+        if self.crossing_watch is None or self.call_next is not None:  # handed over, not called yet
             return []
         fix, level_ft, item, said, written = self.crossing_watch
         dist = self._track_to_fix_nm(fix, state)
@@ -412,7 +484,7 @@ class AirMixin:
         station = self.expected_station()
         if station is None or self.pending:
             return []
-        self.crossing_watch = None
+        self.crossing_watch, self.descent_more = None, False  # the level of the restriction: the last one (13 A)
         expedite = rb.Item(item.key, item.value, "expedite descent " + item.phrase.split("descend ", 1)[1])
         self._set_pending([expedite], station.key, tail=written)
         return self._transmit(station, f"{self.cs}, expedite descent, {said}", state)

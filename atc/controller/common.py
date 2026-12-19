@@ -18,6 +18,12 @@ DESCENT_MARGIN_NM = 15  # be down at DESCENT_ALTITUDE_FT this far from the airpo
 # the level. Coming before the top of descent it is "when ready, descend ...": the pilot starts at the FMC's point
 DESCENT_CALL_S = 120
 DESCENT_LEAD_NM = 5
+# The descent in steps (Milestone 13 A): each Center clears down to the level the 3:1 path has at its border, this much
+# lower so the next one's clearance at the check-in comes before the level is reached
+STEP_BELOW_BORDER_FT = 2000
+STEP_MIN_FT = 4000  # a step is at least this much
+STEP_SPLIT_FT = 15000  # more than this in one Center's sector: a step halfway (the user: "auch im selben Center")
+STEP_AHEAD_FT = 2500  # the same Center gives its next step this far above the last one, about a minute before it
 CROSSING_FL_FT = 7000  # a STAR's crossing level at or above this is said as a flight level (transition level)
 # Approach vectors: the way left is at most this much longer than straight to the field (downwind, base, intercept).
 # A long STAR loop (EDDH NOLG3P, about 45 nm) is cut short, so its track miles would give the descent far too late
