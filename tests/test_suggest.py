@@ -72,6 +72,11 @@ def test_a_whole_flight_with_only_the_suggestions(eddh, eddm):
     assert confirmed(say_suggestion(s, "Read back")[1])
 
     s.sim.landed(eddm, eddm.runway_end(s.atc.arrival_runway))
+    assert s.tick() == ["Lufthansa four Alfa Bravo, vacate left via Bravo one zero"]
+    sug, out = say_suggestion(s, "Read back")
+    assert sug["text"] == "vacate left via B10, Lufthansa 4AB" and confirmed(out)
+    hold = s.atc._arrival_graph().latlon[s.atc.landing_exit.hold]
+    s.sim.update(lat=hold[0], lon=hold[1])
     assert "contact Munich Ground" in s.tick()[0]
     assert confirmed(say_suggestion(s, "Read back")[1])
     sug, out = say_suggestion(s, "Request taxi")

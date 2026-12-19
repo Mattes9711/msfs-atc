@@ -41,6 +41,8 @@ steps:
   - Munich Tower, Lufthansa 4AB, established ILS {arrival_runway}
   - cleared to land runway {arrival_runway}, Lufthansa 4AB
   - /landed
+  - vacate left via Bravo 10, Lufthansa 4AB
+  - /goto exit
   - /com 121.750
   - Munich Ground, Lufthansa 4AB, request taxi to the gate
-  - taxi to stand Golf 201 via Bravo 6, Sierra, Sierra 7, Whiskey 2, Lufthansa 4AB
+  - taxi to stand Golf 201 via Bravo 10, Sierra, Sierra 7, Whiskey 2, Lufthansa 4AB

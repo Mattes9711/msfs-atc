@@ -146,6 +146,11 @@ def taxi_to_stand(taxiways: Sequence[str] = (), hold_short: str | None = None) -
     return items
 
 
+def vacate(side: str, name: str) -> Item:
+    """The exit after landing (Milestone 13 C): "vacate left via Bravo six"."""
+    return Item("taxiways", [name], f"vacate {side} via {spoken.spell(name)}")
+
+
 def hold_position() -> Item:
     return Item("hold_position", True, "hold position")
 

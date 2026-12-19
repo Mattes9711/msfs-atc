@@ -56,7 +56,8 @@ def readback_part(item: rb.Item) -> str:
     if key == "hold_short":
         return f"hold short runway {value}"
     if key == "taxiways":
-        return "via " + ", ".join(value)
+        side = " ".join(phrase.split()[:2]) + " " if phrase.startswith("vacate ") else ""  # an exit (13 C)
+        return f"{side}via " + ", ".join(value)
     if phrase.startswith("expedite descent ") and key in ("flight_level", "altitude_ft"):  # Milestone 12 E
         return f"expediting descent flight level {value:03d}" if key == "flight_level" else \
             f"expediting descent {value} feet"

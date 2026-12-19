@@ -5,12 +5,14 @@ import math
 
 from atc.airport.geo import distance_nm, point_segment_distance
 from atc.airport.model import Airport
+from atc.controller import exits
 from atc.controller import readback as rb
 from atc.controller.give_way import traffic_name
 from atc.controller import wake
 from atc.phraseology import spoken
 from atc.sim.base import AircraftState
-from atc.controller.common import (CLOSE_PARALLEL_M, GO_AROUND_BELOW_AGL_FT, GO_AROUND_CLIMB_FT, INTERSECTION_MARGIN_M,
+from atc.controller.common import (BESIDE_RUNWAY_M, EXIT_CALL_KT, EXIT_CALL_VFR_KT, EXIT_MISSED_DEG, EXIT_MISSED_M,
+                                   EXIT_MISSED_RAPID_M, ON_RUNWAY_M, STOPPED_KT, VACATE_SPEED_KT, CLOSE_PARALLEL_M, GO_AROUND_BELOW_AGL_FT, GO_AROUND_CLIMB_FT, INTERSECTION_MARGIN_M,
                                    LANDING_TRAFFIC_NM, LANDING_WAKE_S, NO_CLEARANCE_GO_AROUND_NM, OCCUPIED_GO_AROUND_NM,
                                    AT_POINT_M, FINAL_NM_S, TAXI_M_S, TOWER_AHEAD_MAX_M, VFR_GO_AROUND_NM,
                                    ROLLING_KT, TURNED_DEG, WAKE_CAUTION_S, Response, Station, _wind)
@@ -251,6 +253,7 @@ class TowerMixin:
 
     def _landing_clearance(self, station: Station, state: AircraftState | None = None) -> list[Response]:
         self.phase = "landing"
+        self.landing_exit, self.exit_called = None, False
         self.cleared_runways.add(self._runway_key(self.destination, self.arrival_runway))
         items = rb.cleared_land(self.arrival_runway)
         self._set_pending(items, station.key)
@@ -264,14 +267,72 @@ class TowerMixin:
                                                        rb.instruction_text(items)]))
         return self._transmit(station, text, state) if state else [self._say(station, text)]
 
-    def _vacate(self, station: Station, state: AircraftState) -> list[Response]:
+    def _roll_out(self, station: Station, state: AircraftState) -> list[Response]:
+        """After touchdown (Milestone 13 C): "vacate left via Bravo six" for the next exit that can still be made,
+        another one when it is missed, without a reproach, and "contact Ground" once clear of the runway. Without a
+        named exit "vacate runway, contact Ground" while still rolling, as before."""
+        if state.ground_speed_kt >= (EXIT_CALL_VFR_KT if self.vfr else EXIT_CALL_KT):
+            return []
+        graph, end = self._arrival_graph(), self._landing_end(state)
+        along, across = exits.frame(graph, self.destination, end, graph.proj.xy(state.lat, state.lon))
+        if self.clear_of_runway(state) or (state.ground_speed_kt <= STOPPED_KT and abs(across) > BESIDE_RUNWAY_M):
+            return self._vacate(station, state)  # also by another exit than the one named
+        if self.landing_exit is not None and not self._missed(self.landing_exit, along, across, end, state):
+            return []
+        found = exits.next_exit(self._landing_exits(end), along, state.ground_speed_kt, self._crossings_to_stand)
+        if found is not None:
+            self.landing_exit, self.exit_called = found, True
+            item = rb.vacate(found.side, found.name)
+            self._set_pending([item], station.key, soft=True)
+            return self._transmit(station, f"{self.cs}, {item.phrase}", state)
+        if not self.exit_called:
+            return self._vacate(station, state) if state.ground_speed_kt < VACATE_SPEED_KT else []
+        if self.landing_exit is not None:  # missed the last one: the pilot finds the way off
+            self.landing_exit = None
+            self._set_pending(())
+            return self._transmit(station, f"{self.cs}, vacate runway", state)
+        return []
+
+    def _missed(self, named: exits.RunwayExit, along: float, across: float, end, state: AircraftState) -> bool:
+        """Past its turnoff and still straight along the runway; turning already is not missed."""
+        off = abs((state.heading_mag + self.destination.mag_var - end.heading_true + 540) % 360 - 180)
+        past = EXIT_MISSED_RAPID_M if named.angle <= exits.RAPID_DEG else EXIT_MISSED_M
+        return along > named.turnoff_m + past and abs(across) <= ON_RUNWAY_M and off <= EXIT_MISSED_DEG
+
+    def _landing_end(self, state: AircraftState):
+        """The runway end it landed on: usually the cleared one, else the runway it touched down on (B5)."""
+        end = self.destination.runway_end(self.arrival_runway)
+        if self.landed_on is None or self.landed_on == self._runway_key(self.destination, self.arrival_runway):
+            return end
+        rwy = next(r for r in self.destination.runways if r.ends[0].name == self.landed_on[1])
+        heading = state.heading_mag + self.destination.mag_var
+        return min(rwy.ends, key=lambda e: abs((heading - e.heading_true + 540) % 360 - 180))
+
+    def _landing_exits(self, end) -> list[exits.RunwayExit]:
+        if self._exits_of is None or self._exits_of[0] != end.name:
+            self._exits_of = (end.name, exits.runway_exits(self._arrival_graph(), self.destination, end))
+        return self._exits_of[1]
+
+    def _crossings_to_stand(self, way_off: exits.RunwayExit) -> int:
+        """How many runways the taxi route from that exit to the stand crosses; many when there is no route."""
+        graph, stand = self._arrival_graph(), self._stand()
+        if stand is None:
+            return 0
+        route = graph.route(way_off.hold, graph.nearest_node(stand.lat, stand.lon))
+        return len(route.crossings) if route else 99
+
+    def _vacate(self, station: Station, state: AircraftState, reported: bool = False) -> list[Response]:
+        """Off the runway (or reported so): to Ground. Still on it and no exit named: "vacate runway" with it."""
+        first = "" if reported or self.exit_called or self.clear_of_runway(state) else "vacate runway, "
         self.phase = "vacating"
+        self.landing_exit = None
         ground = self.station("arrival_ground")
         if ground is None or ground.key == station.key:
-            return self._transmit(station, f"{self.cs}, vacate runway, request taxi when ready", state)
+            self._set_pending(())
+            return self._transmit(station, f"{self.cs}, {first}request taxi when ready", state)
         item = rb.contact(ground.name, ground.freq.khz)
         self._set_pending([item], station.key, handoff_to=ground.key)
-        return self._transmit(station, f"{self.cs}, vacate runway, {item.phrase}", state)
+        return self._transmit(station, f"{self.cs}, {first}{item.phrase}", state)
 
     def _go_around_check(self, state: AircraftState) -> list[Response]:
         """ATC sends the aircraft around when it is close in without a landing clearance, and notices a

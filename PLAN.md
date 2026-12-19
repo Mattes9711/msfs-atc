@@ -1644,10 +1644,16 @@ B. ✅ **Tower earlier while taxiing** (the user, 2026-12-19: "ca. 45 s vorher",
    farther out, by as much as they fly meanwhile. Traffic calls after the handoff come from Tower. The co-pilot still
    reports ready only when standing near the holding point. Emulator 2026-12-19: handed over, ready and cleared
    while rolling at 15 kt, EDDH 23 and EDDM 08R, 0 findings. **To check in MSFS:** the moment with a real taxi speed.
-C. **The exit after landing:** during the roll-out "vacate left via Bravo six" for the next exit that can still be
-   made at the speed flown; when it is missed, the next one, without a reproach. Every exit of EDDH and EDDM has a
-   name in the scenery (checked; 26L's unnamed edge is a second line of B10); where one has none, "vacate runway" as
-   today. An exit that only crosses to another runway is not used. Then "contact Ground" once clear of the runway.
+C. ✅ **The exit after landing** (the user, 2026-12-19: "bei ca. 80 kt", readback "ja, aber ohne Mahnung"): below 80 kt
+   on the roll-out (50 kt VFR) "vacate right via Bravo six", the first exit that can still be made with normal braking
+   (a rapid one at 40 kt, a square one at 15). One up to 1000 m farther is named instead when the way to the stand
+   then crosses fewer runways. Missed (past the turnoff, still straight along the runway): the next one, without a
+   reproach; after the last, "vacate runway". "Contact Ground" only once clear of the runway, by whichever exit. A
+   wrong readback is corrected, none at all is fine. No name near: "vacate runway, contact Ground" at 40 kt as before.
+   `atc/controller/exits.py` works the exits out of the scenery (turnoff, side, angle): none that turns backwards or
+   leads across or through another runway's strip. 26L's unnamed hold line beside B10 belongs to B11. Practice mode:
+   `/goto exit`. Emulator 2026-12-19: EDDM 26L via B6, EDDH 15 via B6, 0 findings; the first run named A6 on 15, over
+   the strip of 05/23 ("stop immediately"), now left out. **To check in MSFS:** the braking with a real aircraft.
 D. **Speeds from Center for the spacing:** on the descent, catching up with an arrival ahead, "reduce speed two eight
    zero knots"; "resume normal speed" when it is clear or before Approach's own speeds (12 D). **Limits:** the sim
    lists aircraft within 40 nm only and not where they fly to, so only one that descends ahead of us towards our

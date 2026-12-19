@@ -18,6 +18,7 @@ from atc.airport.taxi import TaxiGraph, TaxiRoute
 from atc.airspace.centers import CenterSector, CenterSectors
 from atc.controller import readback as rb
 from atc.controller.atis import Atis, weather_text
+from atc.controller.exits import RunwayExit
 from atc.controller.runway_use import RunwayUse
 from atc.controller.safety import RunwayZones
 from atc.controller import vectors, wake
@@ -37,7 +38,7 @@ from atc.controller.common import (AIR_PHASES, AIRBORNE_AGL_FT, APPROACH_HANDOFF
                                    PHASE_ROLE, READBACK_REMINDER_S, RESERVED_SQUAWKS, ROLES, SECTOR_NEAR_DEG,
                                    CIRCUIT_NM, ESTABLISHED_ACROSS_NM, ESTABLISHED_DEG, GO_AROUND_VECTORS_AGL_FT, INFO_CALL_NM,
                                    TOWER_HANDOFF_LATEST_NM, TOWER_HANDOFF_NM, VFR_SQUAWK,
-                                   VACATE_SPEED_KT, Response, Station, _wind, best_frequency, center_station, describe_intent,
+                                   Response, Station, _wind, best_frequency, center_station, describe_intent,
                                    frequency_list, wrong_frequency_hint)  # frequency_list: for atc.session
 from atc.controller.ground import GroundMixin, stand_words
 from atc.controller.tower import TowerMixin
@@ -194,6 +195,10 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         self.approach_cleared = False  # cleared for the approach: the landing runway stays (B1)
         self.landed_on: tuple[str, str] | None = None  # the runway the aircraft touched down on (B5)
         self.vacated_landing_runway = False  # off the runway it landed on
+        self.landing_exit: RunwayExit | None = None  # the exit Tower named on the roll-out (Milestone 13 C)
+        self.exit_called = False
+        self._exits_of: tuple[str, list[RunwayExit]] | None = None  # (runway end, its exits), worked out once
+        self.pending_soft = False  # a readback that is checked but not asked for, and that nothing waits for
         self.traffic_info_at: float | None = None  # when the last traffic information was given (B4)
         self.shortcuts = 0  # Center's direct-tos given so far (A2)
         self.copilot_tries: tuple[str, int] = ("", 0)  # his last call and how often he made it
@@ -421,7 +426,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         self.first_tick = False
         if safety:
             return safety
-        if self.pending and self.strict_readback and now is not None:
+        if self.pending and self.strict_readback and not self.pending_soft and now is not None:
             if reminder := self._readback_reminder(state, now):
                 return reminder
         if self.ctr_stage == "out" and (out := self._ctr_tick(state)) is not None:
@@ -432,7 +437,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
             return hint
         if (info := self._info_tick(state)) is not None:
             return info  # at an uncontrolled field (Milestone 9 B)
-        if self.pending and not all(i.key == "frequency_khz" for i in self.pending):
+        if self.pending and not self.pending_soft and not all(i.key == "frequency_khz" for i in self.pending):
             return []  # waiting for a readback before the next instruction
         if waited := self._traffic_waits(state):
             return waited
@@ -481,8 +486,8 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
             to_go = distance_nm(state.lat, state.lon, end.lat, end.lon)
             if to_go <= TOWER_HANDOFF_LATEST_NM or (to_go <= TOWER_HANDOFF_NM and self._established(end, state)):
                 return self._handoff("approach", "arrival_tower", "final", state, self._four_miles_speed())
-        if self.phase == "landing" and state.on_ground and state.ground_speed_kt < VACATE_SPEED_KT:
-            return self._vacate(self.station("arrival_tower"), state)
+        if self.phase == "landing" and state.on_ground:
+            return self._roll_out(self.station("arrival_tower"), state)
         return []
 
     def _established(self, end, state: AircraftState) -> bool:
@@ -519,6 +524,9 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
                                                                 else self.destination)
         if intent.kind == "going_around" and self.phase in ("approach", "final", "landing") and not info_here:
             return self._go_around(station, state, "roger")
+        if self.pending and self.pending_soft and not (station.key == self.pending_key and intent.kind == "readback"
+                                                       and "taxiways" in intent.items):
+            self._set_pending(())  # the exit (13 C): Tower doesn't ask for its readback
         if self.pending:
             if station.key == self.pending_key:
                 return self._check_readback(intent, station, state)
@@ -576,7 +584,7 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         if kind == "request_direct":
             return self._direct_request(intent, station, state)
         if kind == "vacated":
-            return self._vacate(station, state)
+            return self._vacate(station, state, reported=True)
         if self.phase == "airborne":
             return self._radar_contact(station)
         is_center = self.center is not None and station.key == self.center.key
@@ -671,11 +679,12 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
     # --- readbacks --------------------------------------------------------------------------------------------
 
     def _set_pending(self, items, key=None, after=None, handoff_to=None, lead: str | None = None,
-                     tail: str | None = None) -> None:
+                     tail: str | None = None, soft: bool = False) -> None:
         """lead: what the pilot says before the items, not checked ("cleared to Munich via ...", "taxi to stand
         G201"): ICAO has the clearance limit and the stand read back, but a readback without them is no error here.
-        tail: the same after them (a STAR's crossing restriction)."""
-        self.readback_lead, self.readback_tail = lead, tail
+        tail: the same after them (a STAR's crossing restriction). soft: a wrong readback is corrected, none at all
+        is fine (the exit on the roll-out, 13 C)."""
+        self.readback_lead, self.readback_tail, self.pending_soft = lead, tail, soft
         if items:
             self.last_items = tuple(items)  # for "confirm …", also after the readback
         self.pending, self.pending_key, self.after_readback = tuple(items), key, after

@@ -92,9 +92,9 @@ def test_the_copilot_works_the_radio_gate_to_gate(eddh, eddm):
     assert any(t.startswith(f"{CS}, wind") and t.endswith("cleared to land") for t in f.said_by("atc"))
 
     f.s.sim.landed(eddm, end)
-    f.until(lambda: atc.phase == "vacating" and not atc.pending, "vacate, contact Ground read back")
+    f.until(lambda: atc.exit_called and not atc.pending, "the exit read back")
     f.step(5)
-    assert atc.phase == "vacating"  # still on the runway: he calls Ground once clear of it (the emulator's find)
+    assert atc.phase == "landing"  # still on the runway: "contact Ground" once clear of it (Milestone 13 C)
     graph, zones, here = atc._arrival_graph(), atc._arrival_zones, f.s.sim.read()
     off = min((n for n in range(len(graph.latlon)) if zones.runway_at(*graph.latlon[n]) is None),
               key=lambda n: graph.distance_m(n, here.lat, here.lon))

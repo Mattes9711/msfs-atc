@@ -184,6 +184,9 @@ PHRASES = (
            {"runway": "23", "cleared_land": True}),
     Phrase("Arrival Tower and Ground", "Going around", "{station}, {callsign}, going around",
            "A heading and an altitude, then back to Approach", "going_around"),
+    Phrase("Arrival Tower and Ground", "Read back the exit", "Vacate left via Bravo 6, {callsign}", CORRECT, "readback",
+           {"taxiways": ["B6"]}, note="Tower names the exit while you roll out, the next one if you miss it. It "
+           "doesn't ask for this readback; \"contact Ground\" comes once you are clear of the runway."),
     Phrase("Arrival Tower and Ground", "Runway vacated", "{station}, {callsign}, runway vacated",
            "The handoff to Ground", "vacated"),
     Phrase("Arrival Tower and Ground", "Request taxi to the gate", "{station}, {callsign}, request taxi to the gate",

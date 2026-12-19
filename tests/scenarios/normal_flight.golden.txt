@@ -85,13 +85,20 @@ PILOT> cleared to land runway 08R, Lufthansa 4AB
 ATC:   Lufthansa four Alfa Bravo, readback correct
 PILOT> /landed
        (position: 1 nm to EDDM, on the ground)
-ATC:   Lufthansa four Alfa Bravo, vacate runway, contact Munich Ground one two one decimal seven fife zero
+ATC:   Lufthansa four Alfa Bravo, vacate left via Bravo one zero
+PILOT> vacate left via Bravo 10, Lufthansa 4AB
+       (understood: readback, callsign DLH4AB (yours), taxiways=['B10'])
+       (readback correct)
+ATC:   Lufthansa four Alfa Bravo, readback correct
+PILOT> /goto exit
+       (position: exit)
+ATC:   Lufthansa four Alfa Bravo, contact Munich Ground one two one decimal seven fife zero
 PILOT> /com 121.750
        (COM1 121.750: Munich Ground)
 PILOT> Munich Ground, Lufthansa 4AB, request taxi to the gate
        (understood: request_taxi, callsign DLH4AB (yours))
-ATC:   Lufthansa four Alfa Bravo, taxi to stand Golf two zero one, via Bravo six, Sierra, Sierra seven, Whiskey two
-PILOT> taxi to stand Golf 201 via Bravo 6, Sierra, Sierra 7, Whiskey 2, Lufthansa 4AB
-       (understood: readback, callsign DLH4AB (yours), taxiways=['B6', 'S', 'S7', 'W2'])
+ATC:   Lufthansa four Alfa Bravo, taxi to stand Golf two zero one, via Bravo one zero, Sierra, Sierra seven, Whiskey two
+PILOT> taxi to stand Golf 201 via Bravo 10, Sierra, Sierra 7, Whiskey 2, Lufthansa 4AB
+       (understood: readback, callsign DLH4AB (yours), taxiways=['B10', 'S', 'S7', 'W2'])
        (readback correct)
 ATC:   Lufthansa four Alfa Bravo, readback correct

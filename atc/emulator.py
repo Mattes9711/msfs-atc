@@ -660,10 +660,20 @@ class Pilot:
         return GROUND_STEP_S
 
     def _plan_exit(self) -> None:
-        """Off the runway at the next exit ahead: the abeam point on the centreline, the exit's hold-short node and
-        the next node beyond it."""
+        """Off the runway at the exit Tower named (Milestone 13 C), else at the next one ahead: the abeam point on the
+        centreline, the exit's hold-short node and the next node beyond it."""
         atc, s = self.atc, self.sim.read()
         graph = atc._arrival_graph()
+        if (named := atc.landing_exit) is not None:
+            end = atc._landing_end(s)
+            lat, lon = graph.latlon[named.hold]
+            out = bearing_deg(end.lat, end.lon, lat, lon) if len(named.way) < 2 else \
+                bearing_deg(*graph.latlon[named.way[-2]], lat, lon)
+            self.exit_points = [destination_point(end.lat, end.lon, end.heading_true, named.turnoff_m / 1852),
+                                *(graph.latlon[n] for n in named.way),
+                                destination_point(lat, lon, out, VACATE_BEYOND_M / 1852)]
+            self.exit_total, self.stage = len(self.exit_points), "vacating"
+            return
         end = atc.destination.runway_end(atc.arrival_runway)
         here, _ = vectors.frame(end, s.lat, s.lon)
         found = []

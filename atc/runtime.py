@@ -25,7 +25,7 @@ WEATHER_REFRESH_S = 30 * 60
 TRACK_EVERY_S = 60  # the flight log notes the aircraft's position this often (and after each call)
 INPUT_RETRY_S = 1.0  # an input that failed (a bug, see read_input) listens again after this
 
-HELP = ("Commands: /com <MHz> tune COM1 | /taxi show the taxi route | /goto holding|crossing|runway on the ground | "
+HELP = ("Commands: /com <MHz> tune COM1 | /taxi show the taxi route | /goto holding|crossing|runway|exit on the ground | "
         "/fly <nm> airborne, nm along the route | /final <nm> on final | /circuit <leg> in the circuit of a "
         "small field (upwind, crosswind, downwind, base, final) | /landed [go] (go: a touch-and-go) | "
         "/beacon on|off | /help | /quit. "
@@ -341,6 +341,9 @@ def ground_position(controller: Controller, state, where: str) -> tuple[float, f
         name = controller.arrival_runway if airport is controller.destination else controller.runway
         rwy = next(r for r in airport.runways if name in (r.ends[0].name, r.ends[1].name))
         return (rwy.ends[0].lat + rwy.ends[1].lat) / 2, (rwy.ends[0].lon + rwy.ends[1].lon) / 2
+    if where == "exit":  # off the runway at the exit Tower named after the landing (Milestone 13 C)
+        named = controller.landing_exit
+        return controller._arrival_graph().latlon[named.hold] if named else None
     route = controller.route_out or controller.taxi_route(state)
     if route is None or not route.edges:
         return None
@@ -377,7 +380,7 @@ def handle_command(text: str, sim: SimSource, controller: Controller, sink: Sink
     if name == "/goto":
         target = ground_position(controller, sim.read(), arg.strip())
         if target is None:
-            info("usage: /goto holding|crossing|runway; holding and crossing need a taxi route")
+            info("usage: /goto holding|crossing|runway|exit; holding and crossing need a taxi route, exit a landing")
         else:
             sim.update(lat=target[0], lon=target[1], on_ground=True, alt_agl_ft=9.0, ground_speed_kt=5,
                        alt_msl_ft=controller.current_airport().elevation_ft + 9)

@@ -47,6 +47,12 @@ SPEED_LIMIT_FT = 10000  # above it Approach gives no speed (250 kt below FL100 a
 FOUR_MILES_KT = 160  # "speed one six zero knots until four miles final", with the handoff to Tower
 AIRBORNE_AGL_FT = 500
 VACATE_SPEED_KT = 40
+# Tower names the exit below this speed on the roll-out (Milestone 13 C, the user: "bei ca. 80 kt"; a small aircraft
+# touches down slower than that). Past the turnoff by this much, still straight along the runway: missed
+EXIT_CALL_KT, EXIT_CALL_VFR_KT = 80, 50
+EXIT_MISSED_M, EXIT_MISSED_RAPID_M, EXIT_MISSED_DEG = 50, 120, 10
+ON_RUNWAY_M = 25  # farther from the centreline than this it is turning off
+BESIDE_RUNWAY_M = 40  # stopped this far from the centreline: off the runway, if not quite past the hold line
 AT_POINT_M = 30  # "at" a holding point or hold short
 NEAR_HOLDING_POINT_M = 150  # Tower takes a call from one this close to a departure holding point (C2)
 # Ground hands over to Tower this long before the holding point at the taxi speed (Milestone 13 B, the user: "ca. 45 s

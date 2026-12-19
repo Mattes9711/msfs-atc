@@ -18,7 +18,8 @@ REQUEST = re.compile(r"\brequest(?:ing)?\b|\bwould like\b|\b(?:can|could|may) (?
 INSTRUCTION_ACK = re.compile(r"\bapproved\b|\bcontinu(?:e|ing)\b|\bpushing back\b|\bfacing (?:north|east|south|west)\b"
                              r"|\bident\b|\bin sight\b|\blooking (?:out)?\b|\bno contact\b"
                              r"|\bhold(?:ing)? position\b"  # "hold position, traffic passing behind"
-                             r"|\bgiv(?:e|ing) way\b|\bfollow(?:ing)?\b")  # "give way to / follow the Airbus"
+                             r"|\bgiv(?:e|ing) way\b|\bfollow(?:ing)?\b"  # "give way to / follow the Airbus"
+                             r"|\bvacat(?:e|ing)\b")  # "vacating left" (Milestone 13 C)
 ACKNOWLEDGE = re.compile(r"\b(roger|wilco|affirm|affirmative|negative|copied|standby|stand by"
                          r"|stopping(?: immediately)?)\b")  # "Lufthansa 758 stopping immediately" (B5)
 
@@ -287,11 +288,13 @@ def reported_point(t: str) -> str | None:
 
 
 def _taxiways(tokens: list[str]) -> list[str]:
-    """'via a 1 b' -> ['A1', 'B']. A letter after a number starts the next taxiway, so 'Z5B' reads as Z5, B."""
-    if "via" not in tokens:
+    """'via a 1 b' -> ['A1', 'B']. A letter after a number starts the next taxiway, so 'Z5B' reads as Z5, B. The
+    exit after landing also without "via": "vacate left b 6" (Milestone 13 C)."""
+    i = tokens.index("via") + 1 if "via" in tokens else next(
+        (i + 2 for i, t in enumerate(tokens[:-1]) if t.startswith("vacat") and tokens[i + 1] in ("left", "right")), None)
+    if i is None:
         return []
     names: list[str] = []
-    i = tokens.index("via") + 1
     while i < len(tokens):
         tok = tokens[i]
         if re.fullmatch(r"[a-z]", tok):
@@ -374,8 +377,8 @@ def classify(t: str, items: dict) -> str:
         return "request_taxi"
     if re.search(r"\bready\b.*\bholding point\b|\bholding point\b.*\bready\b", t):  # "ready at holding point 23"
         return "ready_departure"
-    if re.search(r"\bvacated\b", t):
-        return "vacated"
+    if re.search(r"\bvacated\b", t) and not ("taxiways" in items and re.search(r"\bvacated (?:left|right)\b", t)):
+        return "vacated"  # but "vacated left via B6" is whisper's "vacate left via B6", a readback
     if reported_point(t) is not None:  # "Lubeck Tower, November", "overhead Ewest" (Milestone 9 E)
         return "point_report"
     if re.search(r"\bwith you\b|\bpassing\b|\bestablished\b|\bpush ?(?:back )?(?:is )?completed?\b", t):

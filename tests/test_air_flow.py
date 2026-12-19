@@ -71,8 +71,10 @@ def test_full_flight_to_the_gate(s, eddm):
     assert confirmed(s.say(MUNICH_TOWER, f"cleared to land runway {s.atc.arrival_runway}, Lufthansa 4AB"))
 
     s.sim.landed(eddm, eddm.runway_end(s.atc.arrival_runway))
-    assert s.tick() == ["Lufthansa four Alfa Bravo, vacate runway, contact Munich Ground one two one decimal "
-                        "seven fife zero"]
+    assert s.tick() == ["Lufthansa four Alfa Bravo, vacate left via Bravo one zero"]  # 1500 m down 08R (13 C)
+    hold = s.atc._arrival_graph().latlon[s.atc.landing_exit.hold]
+    s.sim.update(lat=hold[0], lon=hold[1], ground_speed_kt=15)
+    assert s.tick() == ["Lufthansa four Alfa Bravo, contact Munich Ground one two one decimal seven fife zero"]
     [taxi_in] = s.say(MUNICH_GROUND, "Munich Ground, Lufthansa 4AB, request taxi to the gate")
     assert taxi_in.startswith("Lufthansa four Alfa Bravo, taxi to stand Golf two zero one")  # a Lufthansa gate
     assert s.atc.phase == "taxi_in"
@@ -135,7 +137,7 @@ def test_runway_vacated_call(s, eddm):
     s.atc._set_pending(())
     s.sim.update(com1_khz=MUNICH_TOWER)
     assert s.say(MUNICH_TOWER, "Lufthansa 4AB, runway vacated") == [
-        "Lufthansa four Alfa Bravo, vacate runway, contact Munich Ground one two one decimal seven fife zero"]
+        "Lufthansa four Alfa Bravo, contact Munich Ground one two one decimal seven fife zero"]
 
 
 @pytest.mark.parametrize("route, fix", [
