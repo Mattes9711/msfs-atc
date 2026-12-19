@@ -1613,6 +1613,39 @@ E. ✅ **Checks** (the user, 2026-12-12: the crossing "vorher warnen", the appro
 
 Milestone 12 done (2026-12-12): A to E.
 
+### Milestone 13 — Closer to a real controller (planned 2026-12-19, user request)
+
+The user asked how close we get to a flight with BeyondATC 1.0 (a video, Dublin to Gatwick) and wants the four gaps
+found closed. Only what a controller says and when; nothing of that program is used. How it is today:
+- **Descent in one go:** the first Center clears to FL100 whatever is ahead. In the emulator (EDDH-EDDM, 2026-12-12)
+  Frankfurt gives FL100, hands over at FL293 four minutes later, and Munich Radar has nothing left to say.
+- **Speeds only from Approach on:** nobody slows the aircraft down on the descent, however close the one ahead is.
+- **Contact Tower only at the holding point** (within AT_POINT_M of the route's end): the aircraft stops there first.
+- **"Vacate runway"** without a taxiway, though the scenery knows the exits.
+
+Parts (each with tests, a commit and a targeted emulator flight; details asked first):
+A. **The descent in steps:** the Center that starts the descent clears to the level the 3:1 path has at its own
+   border, rounded to tens ("when ready descend flight level two eight zero"); the next one continues to FL100 at the
+   check-in, or before the level is reached, so the aircraft never has to level off when the pilot answers in time.
+   The crossing restriction moves to the step that reaches it (LANDU at or below FL100: Munich Radar), and 12 E
+   watches it from there. One step only when the same Center has the aircraft all the way down, or without sector
+   data. The STAR and the runway to expect stay in the first call. To check: the FMC's path with "when ready",
+   "confirm descending", the co-pilot and the emulator's descent.
+B. **Tower earlier while taxiing:** "contact Tower" on the last stretch to the holding point, with no runway to
+   cross and nobody to give way to any more, so the aircraft can arrive there with Tower on the radio. Not before:
+   Ground still needs it for crossings (L4, A4). The holding point stays the latest moment.
+C. **The exit after landing:** during the roll-out "vacate left via Bravo six" for the next exit that can still be
+   made at the speed flown; when it is missed, the next one, without a reproach. Every exit of EDDH and EDDM has a
+   name in the scenery (checked; 26L's unnamed edge is a second line of B10); where one has none, "vacate runway" as
+   today. An exit that only crosses to another runway is not used. Then "contact Ground" once clear of the runway.
+D. **Speeds from Center for the spacing:** on the descent, catching up with an arrival ahead, "reduce speed two eight
+   zero knots"; "resume normal speed" when it is clear or before Approach's own speeds (12 D). **Limits:** the sim
+   lists aircraft within 40 nm only and not where they fly to, so only one that descends ahead of us towards our
+   destination counts; in doubt nothing is said. Last, because it needs real traffic to be checked.
+
+Order: A, B, C, D. Afterwards flights at other airports than EDDH and EDDM: the bigger gap is how often it has been
+flown, not what it says.
+
 ### Later versions (agreed, in rough order)
 
 26. *(Moved into Milestone 4: native SimConnect is S1–S2, the traffic parts T1–T4.)* Still later: the Facilities API
