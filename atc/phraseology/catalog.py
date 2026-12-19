@@ -147,6 +147,10 @@ PHRASES = (
     Phrase("Departure and Center", "Read back a descent", "Descend flight level 100, {callsign}",
            CORRECT, "readback", {"flight_level": 100},
            note="With a SimBrief plan Center adds \"cleared … arrival\" (the STAR): say it in the readback too."),
+    Phrase("Departure and Center", "Read back a speed for the spacing", "Reduce speed 280 knots, {callsign}",
+           CORRECT, "readback", {"speed_kt": 280},
+           note="Catching up with an arrival ahead on the descent. \"Resume normal speed\" ends it and needs no "
+                "readback; below flight level 100 Approach gives its own speeds."),
     # --- Approach ----------------------------------------------------------------------------------------------
     Phrase("Approach", "First call to Approach", "{station}, {callsign}, descending flight level 100",
            "Altitude and QNH, the transition or a heading for radar vectors, the track miles to touchdown", "readback",

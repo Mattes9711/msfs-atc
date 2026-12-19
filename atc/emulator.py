@@ -433,7 +433,10 @@ class Pilot:
             return 180
         if alt < 10000:
             return min(250, self.speed_cmd or 250)
-        return min(450, 250 + (alt - 10000) / 15000 * 200)
+        normal = min(450, 250 + (alt - 10000) / 15000 * 200)
+        if atc.center_speeds_given and atc.assigned_speed:  # Center's speed for the spacing (13 D), indicated
+            return min(normal, atc.assigned_speed * (1 + 0.02 * alt / 1000))
+        return normal
 
     def _target_alt(self, alt: float, along: float | None) -> float:
         atc = self.atc

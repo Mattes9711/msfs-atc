@@ -1613,7 +1613,7 @@ E. ✅ **Checks** (the user, 2026-12-12: the crossing "vorher warnen", the appro
 
 Milestone 12 done (2026-12-12): A to E.
 
-### Milestone 13 — Closer to a real controller (planned 2026-12-19, user request)
+### Milestone 13 — Closer to a real controller ✅ (2026-12-19, user request; to check in MSFS)
 
 The user asked how close we get to a flight with BeyondATC 1.0 (a video, Dublin to Gatwick) and wants the four gaps
 found closed. Only what a controller says and when; nothing of that program is used. How it is today:
@@ -1654,10 +1654,17 @@ C. ✅ **The exit after landing** (the user, 2026-12-19: "bei ca. 80 kt", readba
    leads across or through another runway's strip. 26L's unnamed hold line beside B10 belongs to B11. Practice mode:
    `/goto exit`. Emulator 2026-12-19: EDDM 26L via B6, EDDH 15 via B6, 0 findings; the first run named A6 on 15, over
    the strip of 05/23 ("stop immediately"), now left out. **To check in MSFS:** the braking with a real aircraft.
-D. **Speeds from Center for the spacing:** on the descent, catching up with an arrival ahead, "reduce speed two eight
-   zero knots"; "resume normal speed" when it is clear or before Approach's own speeds (12 D). **Limits:** the sim
-   lists aircraft within 40 nm only and not where they fly to, so only one that descends ahead of us towards our
-   destination counts; in doubt nothing is said. Last, because it needs real traffic to be checked.
+D. ✅ **Speeds from Center for the spacing** (the user, 2026-12-19: "unter 10 Meilen", "noch einmal auf 250"): on the
+   descent above FL100, less than 10 miles behind an arrival and at least 15 kt faster over the ground, "reduce speed
+   two eight zero knots, traffic ahead"; the gap shrinking another mile, once more to 250. An aircraft already near or
+   below 280 indicated gets 250 at once. "Resume normal speed" when the gap is over 13 miles or the one ahead is gone
+   for 20 s. Near the handoff nothing more: the speed stays until Approach's own (12 D).
+   **Who counts** (`atc/controller/spacing.py`): the sim tells neither destination nor vertical speed, so only an
+   aircraft that has come down 1000 ft, is within 4 miles of our route ahead, flies along it, is not above us and not
+   so low that it lands before our destination; in doubt nothing is said. With less than 3 miles to spare to a
+   crossing restriction neither: the descent comes first. Emulator 2026-12-19 with a made-up arrival 11 miles ahead:
+   EDDH-EDDM 250, EDDM-EDDH 250 and "resume normal speed" once it left, 0 findings; the first runs found that nothing
+   was ever said towards LANDU. **To check in MSFS with LiveTraffic:** whether the right aircraft count.
 
 Order: A, B, C, D. Afterwards flights at other airports than EDDH and EDDM: the bigger gap is how often it has been
 flown, not what it says.

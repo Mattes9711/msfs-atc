@@ -43,6 +43,7 @@ from atc.controller.common import (AIR_PHASES, AIRBORNE_AGL_FT, APPROACH_HANDOFF
 from atc.controller.ground import GroundMixin, stand_words
 from atc.controller.tower import TowerMixin
 from atc.controller.air import AirMixin
+from atc.controller.spacing import SpacingMixin
 from atc.controller.arrival import Arrival
 from atc.controller.traffic_calls import TrafficMixin
 from atc.controller.air_chatter import AirChatterMixin
@@ -51,7 +52,7 @@ from atc.controller.vfr import VfrMixin
 from atc.controller.transition import TransitionMixin
 
 
-class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixin, AirChatterMixin, InfoMixin,
+class Controller(GroundMixin, TowerMixin, AirMixin, SpacingMixin, TransitionMixin, TrafficMixin, AirChatterMixin, InfoMixin,
                  VfrMixin):
     """The deterministic ATC brain: one state machine for the whole flight. Pilot calls go to handle(); position
     changes go to tick(), which is where ATC calls the pilot by itself. Only `rng` (squawks) is random."""
@@ -130,6 +131,8 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
         self.assigned_speed: int | None = None  # the last speed ATC gave (Milestone 12 D)
         self.descent_more = False  # the descent so far was a step, Center's last level is still to come (13 A)
         self.descent_from_ft = 0.0  # where the aircraft was when the descent was given
+        # Center's speeds behind an arrival ahead (13 D): how many given, the gap then, ticks since it was last in the way
+        self.center_speeds_given, self.center_gap_nm, self.center_clear_ticks = 0, 0.0, 0
         self.crossing_watch: tuple | None = None  # (fix, level ft, descent item, said, written) (Milestone 12 E)
         self.expedited = False  # "expedite descent" said on this approach (12 E)
         self.downwind_extended = False  # the downwind made longer to lose the height (12 E)
@@ -470,6 +473,8 @@ class Controller(GroundMixin, TowerMixin, AirMixin, TransitionMixin, TrafficMixi
                 return self._descent(en_route, state)
             if step := self._next_step(en_route, state):
                 return step
+            if speed := self._center_speed(en_route, state):
+                return speed
             if to_airport <= APPROACH_HANDOFF_NM and (
                     self.descent_given or state.alt_msl_ft < 10000 or en_route is None):
                 return self._handoff(role, "approach", "arrival", state)

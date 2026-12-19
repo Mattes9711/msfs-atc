@@ -25,6 +25,7 @@ FINAL_NM, FINAL_AGL_FT = 10, 4000
 FINAL_OFFSET_DEG, FINAL_HEADING_DEG = 10, 30  # off the extended centreline / off the runway's heading
 DEPARTING_NM, DEPARTING_AGL_FT = 5, 4000
 TAXI_KT = 3
+CAME_DOWN_FT, CLIMBING_FT = 1000, 500  # an arrival: lost this much height since first seen, not climbing again
 ALIGNED_DEG = 20  # on a runway and pointing along it: lined up (or landing), not crossing
 
 
@@ -112,12 +113,18 @@ class Transition:
     after: TrafficState
 
 
+def _who(t: Traffic) -> int | str:
+    """The same aircraft also under a new object ID (B4)."""
+    return t.atc_id or t.object_id
+
+
 class TrafficPicture:
     """The other aircraft and their states, updated every few seconds from the sim."""
 
     def __init__(self):
         self.aircraft: dict[int, Traffic] = {}
         self.states: dict[int, TrafficState] = {}
+        self.heights: dict[int | str, tuple[float, float]] = {}  # (highest, lowest since) of each aircraft, 13 D
         self.departed: set[str] = set()  # callsigns seen departing: climbing out, not in the arrival pattern (B6)
 
     def update(self, traffic: list[Traffic], places: list[tuple[Airport, RunwayZones]]) -> list[Transition]:
@@ -139,8 +146,17 @@ class TrafficPicture:
                 transitions.append(Transition(t, before, after))
         self.aircraft = {t.object_id: t for t in traffic}
         self.states = states
+        for t in traffic:
+            high, low = self.heights.get(_who(t), (t.alt_ft, t.alt_ft))
+            self.heights[_who(t)] = (t.alt_ft, t.alt_ft) if t.alt_ft > min(high, low + CLIMBING_FT) else \
+                (high, min(low, t.alt_ft))
         self.departed |= {self.aircraft[i].atc_id for i, s in states.items() if s.kind == "departing"}
         return transitions
+
+    def came_down(self, t: Traffic) -> bool:
+        """It descends, or did and is level now: the simulator gives no vertical speed (Milestone 13 D)."""
+        high, low = self.heights.get(_who(t), (t.alt_ft, t.alt_ft))
+        return high - low >= CAME_DOWN_FT
 
     def on_runway(self, airport: str, runway_designator: str) -> list[Traffic]:
         """Aircraft on the ground on that runway (lined up, rolling, landed and not yet off)."""
